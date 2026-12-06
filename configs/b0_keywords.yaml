@@ -1,0 +1,167 @@
+# Словарь бейзлайна B0 (rule-based, без LLM): «ключевое слово → метрика онтологии».
+# Ключевые слова — фразы без учёта регистра; пробел в фразе совпадает с пробелом или дефисом.
+# Из пересекающихся совпадений остаётся самое длинное («net revenue retention» поглощает «revenue»).
+# Синонимы NRR/GRR/churn/ACV/концентрации — из проспектов SEC (data/reference/sec_efts_term_counts.csv,
+# reports/eda/01_sec_claims.md). Словарь пополняется по ошибкам на dev (раунды отмечены комментариями).
+
+version: 1
+
+# Документы с утверждениями; меморандум CFO — часть data room, а не источник утверждений.
+claim_docs_exclude: [memo]
+
+metrics:
+  arr:
+    - ARR
+    - annual recurring revenue
+    - annualized recurring revenue
+    - annualized run-rate
+    - annualized run rate
+    - run-rate revenue
+  mrr:
+    - MRR
+    - monthly recurring revenue
+  revenue:
+    - revenue
+    - revenues
+    - total revenue
+    - net revenue
+  active_customers:
+    - customers
+    - customer
+    - customer count
+    - number of customers
+    - clients
+    - accounts
+    - logos
+    - paying customers
+    # раунд 2: общие слова счёта клиентов без названия сегмента («143 paying craft breweries»,
+    # «Trusted by 68 clinic networks», «now serves ~140 ...»)
+    - paying
+    - trusted by
+    - serves
+    - served
+    - serving
+  logo_churn:
+    - churn
+    - logo churn
+    - customer churn
+    - churn rate
+    - logo churn rate
+    - monthly churn
+    - monthly logo churn
+  nrr:
+    - NRR
+    - net revenue retention
+    - net dollar retention
+    - NDR
+    - dollar-based net retention rate
+    - dollar-based net retention
+    - dollar-based net expansion rate
+    - net retention rate
+    - net retention
+    - net expansion rate
+  grr:
+    - GRR
+    - gross revenue retention
+    - gross dollar retention
+    - GDR
+    - gross retention rate
+    - gross retention
+  acv:
+    - ACV
+    - average contract value
+    - annual contract value
+    - average annual contract value
+    # раунд 1: «The average customer contract was worth $64K per year»
+    - average customer contract
+    - average contract
+  top10_concentration:
+    - top-10 customer concentration
+    - top 10 customers
+    - top-10 customers
+    - top ten customers
+    - ten largest customers
+    - customer concentration
+    - concentration
+    - top-10
+    - top 10
+
+# Метрики вне онтологии: B0 выдаёт NOT_ENOUGH_DATA (claim_type = out_of_ontology).
+out_of_ontology:
+  ltv_to_cac:
+    - LTV/CAC
+    - LTV:CAC
+    - LTV to CAC
+    - LTV
+    - lifetime value
+  cac_payback:
+    - CAC payback
+    - payback period
+    - payback
+    - CAC
+    - customer acquisition cost
+  gross_margin:
+    - gross margin
+    - gross margins
+  burn_multiple:
+    - burn multiple
+    - burn rate
+    - burn
+
+# Слова роста: рядом с метрикой уровня множитель («3x») или «+N% / grew N%» → claim_type = growth.
+growth_words:
+  - grew
+  - grow
+  - growth
+  - grown
+  - up
+  - increase
+  - increased
+  - rose
+  - YoY
+  - year over year
+  - year-over-year
+# Глаголы-множители без числа: «tripled ARR» → 3.0.
+growth_verbs:
+  doubled: 2.0
+  tripled: 3.0
+  quadrupled: 4.0
+
+# Слова прогноза: утверждение → forecast, вердикт UNVERIFIABLE (как и период позже покрытия данных).
+forecast_words:
+  - will
+  - on track
+  - expect
+  - expects
+  - expected
+  - target
+  - targets
+  - plan
+  - plans
+  - aim to
+  - forecast
+  - projected
+  - going to
+
+# Упоминания клиентов (claim_type = customer_mention). Имя — последовательность слов с заглавной
+# буквы в начале блока перед глаголом или после вводной фразы.
+customer_mention:
+  list_prefixes:
+    - customers include
+    - clients include
+    - our customers include
+    - trusted by companies such as
+  verbs:
+    - recently rolled out
+    - rolled out
+    - runs its operations on
+    - runs on
+    - uses
+    - chose
+    - selected
+    - deployed
+    - adopted
+    - switched to
+    - signed with
+  # Слова в начале блока, которые не бывают именем клиента.
+  stop_names: [The, Our, We, It, This, These, Its, Each, Every, Customers, Clients, Teams]

@@ -1,0 +1,313 @@
+"""Вызовы LLM: запрос со схемой ответа, кэш на диске и режим «отложенных» запросов.
+
+Все LLM-компоненты (извлечение, сопоставление с онтологией, B1) ходят в модель только через
+`CachedClient.complete`. Ответы кэшируются в JSONL (`experiments/llm_cache/<модель>.jsonl`),
+поэтому отчёт воспроизводится без доступа к модели (режим replay).
+
+Бэкенды:
+
+- `OllamaBackend` — локальная open-weight модель через HTTP API Ollama (закрытый контур);
+- без бэкенда (`backend=None`) клиент работает в режиме replay: если ответа в кэше нет,
+  запрос попадает в `pending`, а `complete` возвращает None. Раннер выгружает такие запросы
+  в файлы (`export_requests`), на них отвечает внешняя модель (в ДЗ №3 — Claude в агентном
+  рантайме, без доступа к каталогу данных), ответы загружаются в кэш (`import_responses`),
+  и прогон повторяется. Так пайплайн из нескольких LLM-шагов проходит за несколько раундов.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import shutil
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Protocol
+
+import jsonschema
+
+DEFAULT_CACHE_DIR = Path(__file__).resolve().parents[3] / "experiments" / "llm_cache"
+
+
+@dataclass(frozen=True)
+class LLMRequest:
+    """Один запрос к LLM со структурированным ответом."""
+
+    tag: str  # шаг пайплайна: 'mvp.extract', 'mvp.map', 'b1.registry', ...
+    system: str  # системный промпт
+    prompt: str  # пользовательское сообщение
+    schema: dict[str, Any]  # JSON Schema ответа, в корне type: object
+    run: int = 0  # индекс прогона: входит в ключ кэша
+
+    def key(self, model: str) -> str:
+        payload = json.dumps(
+            [model, self.tag, self.system, self.prompt, self.schema, self.run],
+            ensure_ascii=False,
+            sort_keys=True,
+        )
+        return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:20]
+
+
+class LLMBackend(Protocol):
+    """Источник ответов: возвращает разобранный JSON по схеме запроса."""
+
+    def generate(self, model: str, req: LLMRequest) -> tuple[dict[str, Any], dict[str, Any]]:
+        """(ответ, usage: input_tokens / output_tokens / seconds)."""
+        ...
+
+
+class LLMClient(Protocol):
+    """Интерфейс, который видят системы."""
+
+    model: str
+
+    def complete(self, req: LLMRequest) -> dict[str, Any] | None:
+        """Ответ по схеме или None, если ответа пока нет (replay, промах кэша).
+
+        При None систему просят пропустить этот вызов и продолжить работу: раннер увидит
+        отложенные запросы, получит ответы и повторит прогон. В итоговых метриках таких
+        пропусков нет — раннер считает метрики, только когда `pending` пуст.
+        """
+        ...
+
+
+def model_slug(model: str) -> str:
+    return re.sub(r"[^a-zA-Z0-9_.-]+", "_", model)
+
+
+class LLMCache:
+    """Кэш ответов одной модели: JSONL, одна строка — один ответ."""
+
+    def __init__(self, model: str, cache_dir: Path | None = None) -> None:
+        self.model = model
+        self.path = Path(cache_dir or DEFAULT_CACHE_DIR) / f"{model_slug(model)}.jsonl"
+        self._data: dict[str, dict[str, Any]] = {}
+        if self.path.exists():
+            for line in self.path.read_text(encoding="utf-8").splitlines():
+                if line.strip():
+                    row = json.loads(line)
+                    self._data[row["key"]] = row
+
+    def get(self, key: str) -> dict[str, Any] | None:
+        row = self._data.get(key)
+        return row["response"] if row else None
+
+    def row(self, key: str) -> dict[str, Any] | None:
+        return self._data.get(key)
+
+    def put(
+        self, key: str, req_tag: str, run: int, response: dict[str, Any], usage: dict | None = None
+    ) -> None:
+        row = {
+            "key": key,
+            "tag": req_tag,
+            "run": run,
+            "model": self.model,
+            "response": response,
+            "usage": usage or {},
+        }
+        self._data[key] = row
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with self.path.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n")
+
+    def __len__(self) -> int:
+        return len(self._data)
+
+
+@dataclass
+class CallStats:
+    """Счётчики вызовов за прогон (стоимость и время — метрика уровня L4)."""
+
+    calls: int = 0
+    cache_hits: int = 0
+    pending: int = 0
+    input_tokens: int = 0
+    output_tokens: int = 0
+    seconds: float = 0.0
+
+
+@dataclass
+class CachedClient:
+    """LLM-клиент с кэшем; без бэкенда — replay с накоплением отложенных запросов."""
+
+    model: str
+    backend: LLMBackend | None = None
+    cache_dir: Path | None = None
+    use_cache: bool = True
+    backend_model: str | None = None  # имя модели у бэкенда, если отличается от `model`
+    pending: dict[str, LLMRequest] = field(default_factory=dict)
+    stats: CallStats = field(default_factory=CallStats)
+
+    def __post_init__(self) -> None:
+        self.cache = LLMCache(self.model, self.cache_dir)
+
+    def complete(self, req: LLMRequest) -> dict[str, Any] | None:
+        key = req.key(self.model)
+        self.stats.calls += 1
+        row = self.cache.row(key) if self.use_cache else None
+        if row is not None:
+            self.stats.cache_hits += 1
+            usage = row.get("usage") or {}
+            self.stats.input_tokens += int(usage.get("input_tokens") or 0)
+            self.stats.output_tokens += int(usage.get("output_tokens") or 0)
+            self.stats.seconds += float(usage.get("seconds") or 0.0)
+            return row["response"]
+        if self.backend is None:
+            self.pending[key] = req
+            self.stats.pending += 1
+            return None
+        response, usage = self.backend.generate(self.backend_model or self.model, req)
+        self.cache.put(key, req.tag, req.run, response, usage)
+        self.stats.input_tokens += int(usage.get("input_tokens") or 0)
+        self.stats.output_tokens += int(usage.get("output_tokens") or 0)
+        self.stats.seconds += float(usage.get("seconds") or 0.0)
+        return response
+
+
+class OllamaBackend:
+    """Локальная модель через Ollama (`/api/chat`, ответ по JSON-схеме)."""
+
+    def __init__(
+        self, host: str = "http://localhost:11434", temperature: float = 0.0, timeout: int = 600
+    ) -> None:
+        self.host = host.rstrip("/")
+        self.temperature = temperature
+        self.timeout = timeout
+
+    def generate(self, model: str, req: LLMRequest) -> tuple[dict[str, Any], dict[str, Any]]:
+        import requests
+
+        t0 = time.monotonic()
+        resp = requests.post(
+            f"{self.host}/api/chat",
+            json={
+                "model": model,
+                "messages": [
+                    {"role": "system", "content": req.system},
+                    {"role": "user", "content": req.prompt},
+                ],
+                "format": req.schema,
+                "stream": False,
+                "think": False,
+                # seed влияет только при temperature>0; при temperature=0 декодирование жадное
+                # и прогоны совпадают побайтно (поэтому у локальной модели один прогон)
+                "options": {"temperature": self.temperature, "seed": 1000 + req.run},
+            },
+            timeout=self.timeout,
+        )
+        resp.raise_for_status()
+        body = resp.json()
+        usage = {
+            "input_tokens": body.get("prompt_eval_count", 0),
+            "output_tokens": body.get("eval_count", 0),
+            "seconds": round(time.monotonic() - t0, 2),
+        }
+        return json.loads(body["message"]["content"]), usage
+
+
+def render_request(req: LLMRequest) -> str:
+    """Текст запроса для внешней модели: системная часть, сообщение, схема ответа."""
+    schema = json.dumps(req.schema, ensure_ascii=False, indent=2)
+    return (
+        f"{req.system.strip()}\n\n---\n\n{req.prompt.strip()}\n\n---\n\n"
+        "Response format: return a single JSON object that validates against this JSON Schema "
+        f"(no markdown fences, no comments, no extra keys):\n\n{schema}\n"
+    )
+
+
+RESPONSES_SUBDIR = "responses"
+
+
+def export_requests(items: list[tuple[str, LLMRequest]], out_dir: Path) -> list[dict[str, Any]]:
+    """Выгрузить отложенные запросы: `rNNN.md` с текстом и `index.json` (id → модель и ключ).
+
+    Номера rNNN назначаются заново при каждой выгрузке, поэтому каталог ответов
+    `<out_dir>/responses/` очищается: ответ из прошлого раунда не попадёт в кэш
+    под ключом другого запроса с тем же номером.
+    """
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for old in out_dir.glob("r*.md"):
+        old.unlink()
+    responses = out_dir / RESPONSES_SUBDIR
+    if responses.exists():
+        shutil.rmtree(responses)
+    responses.mkdir()
+    unique = {(model, req.key(model)): (model, req) for model, req in items}
+    ordered = sorted(unique.values(), key=lambda x: (x[0], x[1].tag, x[1].run, x[1].key(x[0])))
+    index = []
+    for n, (model, req) in enumerate(ordered, start=1):
+        rid = f"r{n:03d}"
+        text = render_request(req)
+        (out_dir / f"{rid}.md").write_text(text, encoding="utf-8")
+        index.append(
+            {
+                "id": rid,
+                "model": model,
+                "key": req.key(model),
+                "tag": req.tag,
+                "run": req.run,
+                "prompt_chars": len(text),
+                "schema": req.schema,
+            }
+        )
+    (out_dir / "index.json").write_text(
+        json.dumps({"requests": index}, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    return index
+
+
+def _valid(response: Any, schema: dict[str, Any]) -> bool:
+    """Ответ — JSON-объект, соответствующий схеме запроса."""
+    if not isinstance(response, dict):
+        return False
+    try:
+        jsonschema.validate(response, schema)
+    except jsonschema.ValidationError:
+        return False
+    return True
+
+
+def import_responses(
+    index_path: Path, responses_dir: Path | None = None, cache_dir: Path | None = None
+) -> dict[str, int]:
+    """Загрузить ответы внешней модели (`rNNN.json`) в кэш; невалидные остаются отложенными.
+
+    По умолчанию ответы читаются из `responses/` рядом с `index.json` — этот каталог
+    очищается при каждой выгрузке, так что в нём только ответы на текущий набор запросов.
+    Токены оцениваются по длине текста (≈ 4 символа на токен): внешний рантайм их не сообщает.
+    """
+    if responses_dir is None:
+        responses_dir = Path(index_path).parent / RESPONSES_SUBDIR
+    index = json.loads(Path(index_path).read_text(encoding="utf-8"))["requests"]
+    caches: dict[str, LLMCache] = {}
+    counts = {"imported": 0, "missing": 0, "invalid": 0, "cached": 0}
+    for item in index:
+        path = Path(responses_dir) / f"{item['id']}.json"
+        if not path.exists():
+            counts["missing"] += 1
+            continue
+        raw = path.read_text(encoding="utf-8")
+        try:
+            response = json.loads(raw)
+        except json.JSONDecodeError:
+            counts["invalid"] += 1
+            continue
+        if not _valid(response, item["schema"]):
+            counts["invalid"] += 1
+            continue
+        cache = caches.setdefault(item["model"], LLMCache(item["model"], cache_dir))
+        if cache.row(item["key"]) is not None:
+            counts["cached"] += 1
+            continue
+        usage = {
+            "source": "external",
+            "estimated": True,
+            "input_tokens": round(item["prompt_chars"] / 4),
+            "output_tokens": round(len(raw) / 4),
+        }
+        cache.put(item["key"], item["tag"], item["run"], response, usage)
+        counts["imported"] += 1
+    return counts
