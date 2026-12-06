@@ -17,6 +17,18 @@ uv run pre-commit install   # поставить git-хук, который за
 | [ruff](https://docs.astral.sh/ruff/) `format` | форматтер, совместимый с black | `pyproject.toml` → `[tool.ruff.format]` |
 | [pre-commit](https://pre-commit.com/) | запускает ruff и базовые проверки перед коммитом | `.pre-commit-config.yaml` |
 | GitHub Actions | тот же pre-commit в CI на каждый пуш в любую ветку | `.github/workflows/lint.yml` |
+| GitHub Actions | `pytest` на каждый пуш в любую ветку | `.github/workflows/tests.yml` |
+
+## Тесты
+
+```bash
+uv run pytest -q              # все тесты, секунды
+```
+
+Тесты должны проходить на чистом клоне: без `data/synthetic/`, `data/external/` (их нет в git), без
+сети и без вызовов LLM. Нужные таблицы строятся в фикстурах (`tests/conftest.py`), генератор
+синтетики в `tests/test_synth.py` пишет свои компании во временный каталог. CI запускает тесты
+так же, как локально: `uv sync --locked --group dev && uv run pytest -q`.
 
 Ручной запуск:
 
