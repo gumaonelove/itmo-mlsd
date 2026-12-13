@@ -1,0 +1,50 @@
+[
+  {
+    "workdir": "llm_c1",
+    "models": [
+      "glm-4.7-flash"
+    ],
+    "companies": 5,
+    "flag_recall": 0.9,
+    "flag_precision": 1.0,
+    "critical_error_rate": 0.0,
+    "value_accuracy": 0.926,
+    "expected_cost": 0.08
+  },
+  {
+    "workdir": "llm_c2",
+    "models": [
+      "glm-4.7-flash"
+    ],
+    "companies": 5,
+    "flag_recall": 0.9,
+    "flag_precision": 1.0,
+    "critical_error_rate": 0.0,
+    "value_accuracy": 0.926,
+    "expected_cost": 0.08
+  },
+  {
+    "workdir": "llm_deepseek-flash_c1",
+    "models": [
+      "deepseek-flash"
+    ],
+    "companies": 5,
+    "flag_recall": 1.0,
+    "flag_precision": 1.0,
+    "critical_error_rate": 0.0,
+    "value_accuracy": 1.0,
+    "expected_cost": 0.0
+  },
+  {
+    "workdir": "llm_deepseek-flash_c5",
+    "models": [
+      "deepseek-flash"
+    ],
+    "companies": 5,
+    "flag_recall": 1.0,
+    "flag_precision": 1.0,
+    "critical_error_rate": 0.0,
+    "value_accuracy": 1.0,
+    "expected_cost": 0.0
+  }
+]

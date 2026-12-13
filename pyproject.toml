@@ -8,20 +8,26 @@ authors = [{ name = "Bulat Gumerov" }]
 requires-python = ">=3.12"
 dependencies = [
     "duckdb>=2.0.0",
+    "fastapi>=0.168.0",
     "jsonschema>=4.26.0",
     "matplotlib>=3.11.2",
     "numpy>=2.5.4",
     "openpyxl>=3.1.5",
     "pandas>=3.1.0",
+    "prometheus-client>=0.26.0",
     "pyarrow>=26.0.1",
+    "python-multipart>=0.0.34",
     "pyyaml>=6.0.3",
     "requests>=2.34.2",
+    "uvicorn[standard]>=0.56.0",
 ]
 
 [dependency-groups]
 dev = [
+    "httpx2>=2.18.1",
     "ipykernel>=7.4.0",
     "jupyter>=1.1.1",
+    "locust>=2.48.0",
     "nbclient>=0.11.0",
     "nbconvert>=7.17.2",
     "pre-commit>=4.0",
@@ -71,6 +77,17 @@ ignore = [
 [tool.ruff.lint.per-file-ignores]
 "*.ipynb" = ["E402", "E501"]  # импорты по ячейкам и длинные строки вывода в ноутбуках
 "tests/**" = ["N802"]
+
+[tool.ruff.lint.flake8-bugbear]
+# Параметры FastAPI объявляются вызовами в значениях по умолчанию — это штатный API фреймворка.
+extend-immutable-calls = [
+    "fastapi.Body",
+    "fastapi.Depends",
+    "fastapi.File",
+    "fastapi.Form",
+    "fastapi.Header",
+    "fastapi.Query",
+]
 
 [tool.ruff.lint.isort]
 known-first-party = ["dd_verifier"]

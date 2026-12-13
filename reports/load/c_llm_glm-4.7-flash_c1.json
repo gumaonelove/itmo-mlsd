@@ -1,0 +1,170 @@
+{
+  "summary": {
+    "deals": 5,
+    "statuses": {
+      "done": 5,
+      "partial": 0,
+      "failed": 0
+    },
+    "makespan_s": 378.55,
+    "throughput_deals_per_min": 0.79,
+    "queue_wait_s": {
+      "mean": 149.931,
+      "p50": 147.405,
+      "p95": 283.781,
+      "max": 296.938
+    },
+    "processing_s": {
+      "mean": 75.468,
+      "p50": 73.934,
+      "p95": 83.224,
+      "max": 83.634
+    },
+    "end_to_end_s": {
+      "mean": 225.4,
+      "p50": 231.039,
+      "p95": 362.176,
+      "max": 378.521
+    },
+    "llm_seconds_mean": 75.31,
+    "input_tokens_mean": 13386,
+    "claims_total": 101,
+    "tag": "llm-c1",
+    "model": "glm-4.7-flash",
+    "submit_seconds": 0.03
+  },
+  "deals": [
+    {
+      "deal_id": "584a0fd6deaee417",
+      "company_id": "pantrio",
+      "status": "done",
+      "created_at": 1797189081.587,
+      "started_at": 1797189378.525,
+      "finished_at": 1797189460.108,
+      "worker": "MacBook-Pro-Bulat.local:6173",
+      "seconds": 81.581,
+      "n_claims": 21,
+      "verdicts": {
+        "CONTRADICTED": 3,
+        "NOT_ENOUGH_DATA": 3,
+        "SUPPORTED": 11,
+        "EXAGGERATED": 2,
+        "UNVERIFIABLE": 1,
+        "FACTUAL_OUT_OF_SCOPE": 1
+      },
+      "flags": 5,
+      "llm_calls": 6,
+      "llm_cache_hits": 0,
+      "llm_pending": 0,
+      "llm_seconds": 81.45,
+      "input_tokens": 14208,
+      "output_tokens": 2038,
+      "usd_estimate": 0.0976,
+      "budget_exceeded": null
+    },
+    {
+      "deal_id": "3543a90553d32c1b",
+      "company_id": "brewbase",
+      "status": "done",
+      "created_at": 1797189081.581,
+      "started_at": 1797189228.986,
+      "finished_at": 1797189312.62,
+      "worker": "MacBook-Pro-Bulat.local:6173",
+      "seconds": 83.63,
+      "n_claims": 23,
+      "verdicts": {
+        "NOT_ENOUGH_DATA": 6,
+        "SUPPORTED": 13,
+        "EXAGGERATED": 2,
+        "UNVERIFIABLE": 1,
+        "CONTRADICTED": 1
+      },
+      "flags": 3,
+      "llm_calls": 4,
+      "llm_cache_hits": 0,
+      "llm_pending": 0,
+      "llm_seconds": 83.5,
+      "input_tokens": 9674,
+      "output_tokens": 2313,
+      "usd_estimate": 0.085,
+      "budget_exceeded": null
+    },
+    {
+      "deal_id": "63c9ddad3d4f5af9",
+      "company_id": "clinicore",
+      "status": "done",
+      "created_at": 1797189081.584,
+      "started_at": 1797189312.736,
+      "finished_at": 1797189378.378,
+      "worker": "MacBook-Pro-Bulat.local:6173",
+      "seconds": 65.639,
+      "n_claims": 17,
+      "verdicts": {
+        "EXAGGERATED": 6,
+        "CONTRADICTED": 1,
+        "SUPPORTED": 9,
+        "FACTUAL_OUT_OF_SCOPE": 1
+      },
+      "flags": 7,
+      "llm_calls": 6,
+      "llm_cache_hits": 0,
+      "llm_pending": 0,
+      "llm_seconds": 65.52,
+      "input_tokens": 14577,
+      "output_tokens": 1723,
+      "usd_estimate": 0.0928,
+      "budget_exceeded": null
+    },
+    {
+      "deal_id": "79bc1ca836af6c7b",
+      "company_id": "routelane",
+      "status": "done",
+      "created_at": 1797189081.573,
+      "started_at": 1797189082.288,
+      "finished_at": 1797189154.837,
+      "worker": "MacBook-Pro-Bulat.local:6173",
+      "seconds": 72.547,
+      "n_claims": 20,
+      "verdicts": {
+        "NOT_ENOUGH_DATA": 5,
+        "SUPPORTED": 11,
+        "EXAGGERATED": 4
+      },
+      "flags": 4,
+      "llm_calls": 6,
+      "llm_cache_hits": 0,
+      "llm_pending": 0,
+      "llm_seconds": 72.32,
+      "input_tokens": 14195,
+      "output_tokens": 2061,
+      "usd_estimate": 0.098,
+      "budget_exceeded": null
+    },
+    {
+      "deal_id": "22cc883158eb8190",
+      "company_id": "tallybird",
+      "status": "done",
+      "created_at": 1797189081.577,
+      "started_at": 1797189155.024,
+      "finished_at": 1797189228.958,
+      "worker": "MacBook-Pro-Bulat.local:6173",
+      "seconds": 73.926,
+      "n_claims": 20,
+      "verdicts": {
+        "NOT_ENOUGH_DATA": 2,
+        "SUPPORTED": 13,
+        "EXAGGERATED": 4,
+        "CONTRADICTED": 1
+      },
+      "flags": 5,
+      "llm_calls": 6,
+      "llm_cache_hits": 0,
+      "llm_pending": 0,
+      "llm_seconds": 73.78,
+      "input_tokens": 14278,
+      "output_tokens": 2131,
+      "usd_estimate": 0.0997,
+      "budget_exceeded": null
+    }
+  ]
+}
