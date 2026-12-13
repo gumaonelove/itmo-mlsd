@@ -49,7 +49,7 @@ def main() -> None:
     for r in results:
         print(json.dumps(r, ensure_ascii=False))
     if args.out:
-        Path(args.out).write_text(json.dumps(results, ensure_ascii=False, indent=2), "utf-8")
+        Path(args.out).write_text(json.dumps(results, ensure_ascii=False, indent=2) + "\n", "utf-8")
 
 
 if __name__ == "__main__":

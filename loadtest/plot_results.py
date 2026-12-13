@@ -254,7 +254,7 @@ def main() -> None:
     parts += ["## D. Объём data room", "", md_table(scale), ""]
     if not pipe.empty:
         plot_pipeline(pipe, scale)
-    (LOAD / "summary.md").write_text("\n".join(parts), encoding="utf-8")
+    (LOAD / "summary.md").write_text("\n".join(parts).rstrip() + "\n", encoding="utf-8")
     print("\n".join(parts))
 
 

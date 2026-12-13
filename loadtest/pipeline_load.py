@@ -149,7 +149,7 @@ def cmd_burst(args: argparse.Namespace) -> None:
             for d in deals
         ]
         Path(args.out).write_text(
-            json.dumps({"summary": summary, "deals": rows}, ensure_ascii=False, indent=2),
+            json.dumps({"summary": summary, "deals": rows}, ensure_ascii=False, indent=2) + "\n",
             encoding="utf-8",
         )
 
