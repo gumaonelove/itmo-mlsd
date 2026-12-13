@@ -1,0 +1,8 @@
+# Сбор метрик сервиса: API (:8000/metrics) и воркеры (:9101/metrics, по DNS compose).
+global:
+  scrape_interval: 15s
+scrape_configs:
+  - job_name: ddv-api
+    static_configs: [{targets: ["api:8000"]}]
+  - job_name: ddv-worker
+    dns_sd_configs: [{names: ["worker"], type: A, port: 9101}]

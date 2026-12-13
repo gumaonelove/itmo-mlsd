@@ -1,0 +1,51 @@
+# Сервис инференса DD Verifier (ДЗ №4; дизайн-документ, раздел 4 «Внедрение»).
+# Запуск: uv run python -m dd_verifier.service all      # API + встроенный воркер (разработка)
+#         uv run python -m dd_verifier.service api      # только API
+#         uv run python -m dd_verifier.service worker   # только воркер
+# Любое поле переопределяется переменной окружения DDV_<ИМЯ_ПОЛЯ_В_ВЕРХНЕМ_РЕГИСТРЕ>,
+# например DDV_WORKDIR=/var/lib/ddv, DDV_MODEL=glm-4.7-flash, DDV_WORKER_CONCURRENCY=2.
+
+workdir: outputs/service        # сделки, очередь, журналы; в контейнере — volume
+fewshot_root: data/synthetic/dev  # few-shot примеры MVP (только dev, holdout не открывается)
+
+# Модель и конфигурация пайплайна — победитель этапа 2 (mvp_fs3, configs/experiments.yaml).
+model: claude-opus-5-5
+pipeline: {n_fewshot: 3, seed: 0, n_samples: 1, bm25_k: 2}
+models:
+  # replay: ответы только из кэша experiments/llm_cache (воспроизводимый прогон без сети);
+  # при промахе кэша сделка завершается со статусом partial и списком необработанных документов.
+  claude-opus-5-5: {backend: replay, price_per_mtok: {input: 4.0, output: 20.0}}
+  # ollama: локальная open-weight модель (закрытый контур, R5); промахи кэша досчитываются.
+  # своя GPU: токены бесплатны, стоимость — GPU-часы (4.6)
+  glm-4.7-flash:
+    backend: ollama
+    ollama_name: "glm-4.7-flash-latest-bench-65536:latest"
+    price_per_mtok: {input: 0.0, output: 0.0}
+  # openai: OpenAI-совместимый API. DeepSeek V4.1 Flash без режима рассуждений; ключ — в
+  # переменной окружения DEEPSEEK_API_KEY. Только для синтетики или при ZDR + DPA (R5, вопрос 5).
+  # Цены deepseek-flash, $ за млн токенов: вход 0,15 / 0,30, выход 0,60 / 1,20 (вне пика / пик,
+  # api-docs.deepseek.com на 13.12.2026); для потолка бюджета берём пиковые.
+  deepseek-flash:
+    backend: openai
+    base_url: https://api.deepseek.com
+    api_key_env: DEEPSEEK_API_KEY
+    price_per_mtok: {input: 0.30, output: 1.20}
+ollama_host: http://localhost:11434
+llm_cache_dir: experiments/llm_cache
+
+# Потолки на сделку (1.2, 3.3): при достижении вызовы LLM прекращаются, сделка — partial.
+budget_seconds: 3600
+budget_usd: 50.0
+price_per_mtok: {input: 4.0, output: 20.0}  # по умолчанию, если у модели нет своей цены (Opus 5.5, 3.3)
+
+# Воркер
+worker_concurrency: 1           # параллельных сделок в одном процессе воркера
+poll_interval: 0.5              # с, опрос очереди
+lease_seconds: 120              # аренда задачи; без heartbeat дольше — задача возвращается в очередь
+max_attempts: 3                 # попыток на сделку до статуса failed
+
+# Ограничения входа (безопасность: zip-бомба, zip slip)
+max_upload_mb: 200
+max_unpacked_mb: 2048
+max_files: 200
+api_token: ""                   # непустой → обязательный заголовок Authorization: Bearer <token>

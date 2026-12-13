@@ -16,10 +16,12 @@
 
 from __future__ import annotations
 
+import fcntl
 import hashlib
 import json
 import re
 import shutil
+import threading
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -83,6 +85,7 @@ class LLMCache:
         self.model = model
         self.path = Path(cache_dir or DEFAULT_CACHE_DIR) / f"{model_slug(model)}.jsonl"
         self._data: dict[str, dict[str, Any]] = {}
+        self._lock = threading.Lock()
         if self.path.exists():
             for line in self.path.read_text(encoding="utf-8").splitlines():
                 if line.strip():
@@ -97,7 +100,13 @@ class LLMCache:
         return self._data.get(key)
 
     def put(
-        self, key: str, req_tag: str, run: int, response: dict[str, Any], usage: dict | None = None
+        self,
+        key: str,
+        req_tag: str,
+        run: int,
+        response: dict[str, Any],
+        usage: dict | None = None,
+        fingerprint: dict[str, Any] | None = None,
     ) -> None:
         row = {
             "key": key,
@@ -107,10 +116,19 @@ class LLMCache:
             "response": response,
             "usage": usage or {},
         }
+        if fingerprint is not None:
+            row["fingerprint"] = fingerprint
         self._data[key] = row
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        with self.path.open("a", encoding="utf-8") as fh:
-            fh.write(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n")
+        line = json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n"
+        # Блокировка: в сервисе кэш дописывают несколько потоков и процессов воркеров.
+        with self._lock, self.path.open("a", encoding="utf-8") as fh:
+            fcntl.flock(fh, fcntl.LOCK_EX)
+            try:
+                fh.write(line)
+                fh.flush()
+            finally:
+                fcntl.flock(fh, fcntl.LOCK_UN)
 
     def __len__(self) -> int:
         return len(self._data)
@@ -122,6 +140,7 @@ class CallStats:
 
     calls: int = 0
     cache_hits: int = 0
+    stale: int = 0  # строки кэша с чужим отпечатком (другая модель бэкенда или параметры)
     pending: int = 0
     input_tokens: int = 0
     output_tokens: int = 0
@@ -143,10 +162,37 @@ class CachedClient:
     def __post_init__(self) -> None:
         self.cache = LLMCache(self.model, self.cache_dir)
 
+    @property
+    def fingerprint(self) -> dict[str, Any] | None:
+        """Чем получен ответ: фактическая модель бэкенда и параметры генерации.
+
+        В ключ кэша не входит (ключи ДЗ №3 остаются валидными), а пишется в строку кэша
+        и сверяется при чтении: ответ, полученный с другой моделью бэкенда (имя или тег
+        Ollama, где тег задаёт и веса, и контекст), temperature, правилом seed или лимитом
+        ответа (`max_tokens` у API), считается промахом и запрашивается заново. Модель,
+        которую провайдер API фактически применил, пишется в `usage.served_model`.
+        Строки без отпечатка (ответы ДЗ №3) принимаются как есть: иначе отчёт ДЗ №3 нельзя
+        воспроизвести из кэша. В режиме replay (без бэкенда) отпечаток не сверяется: replay и
+        есть «взять сохранённый ответ».
+        """
+        if self.backend is None:
+            return None
+        params = getattr(self.backend, "params", None) or {}
+        return {"backend_model": self.backend_model or self.model, **params}
+
     def complete(self, req: LLMRequest) -> dict[str, Any] | None:
         key = req.key(self.model)
         self.stats.calls += 1
         row = self.cache.row(key) if self.use_cache else None
+        fingerprint = self.fingerprint
+        if (
+            row is not None
+            and fingerprint is not None
+            and row.get("fingerprint") not in (None, fingerprint)
+        ):
+            # ответ получен с другой моделью бэкенда или другими параметрами генерации
+            self.stats.stale += 1
+            row = None
         if row is not None:
             self.stats.cache_hits += 1
             usage = row.get("usage") or {}
@@ -159,7 +205,7 @@ class CachedClient:
             self.stats.pending += 1
             return None
         response, usage = self.backend.generate(self.backend_model or self.model, req)
-        self.cache.put(key, req.tag, req.run, response, usage)
+        self.cache.put(key, req.tag, req.run, response, usage, fingerprint)
         self.stats.input_tokens += int(usage.get("input_tokens") or 0)
         self.stats.output_tokens += int(usage.get("output_tokens") or 0)
         self.stats.seconds += float(usage.get("seconds") or 0.0)
@@ -175,6 +221,10 @@ class OllamaBackend:
         self.host = host.rstrip("/")
         self.temperature = temperature
         self.timeout = timeout
+
+    @property
+    def params(self) -> dict[str, Any]:
+        return {"backend": "ollama", "temperature": self.temperature, "seed": "1000+run"}
 
     def generate(self, model: str, req: LLMRequest) -> tuple[dict[str, Any], dict[str, Any]]:
         import requests
@@ -207,14 +257,151 @@ class OllamaBackend:
         return json.loads(body["message"]["content"]), usage
 
 
-def render_request(req: LLMRequest) -> str:
-    """Текст запроса для внешней модели: системная часть, сообщение, схема ответа."""
+def _dotenv_value(name: str, path: Path | None = None) -> str:
+    """Значение `name` из `.env` в корне репозитория (файл в .gitignore), иначе ''."""
+    path = path or DEFAULT_CACHE_DIR.parents[1] / ".env"
+    if not path.exists():
+        return ""
+    for line in path.read_text(encoding="utf-8").splitlines():
+        key, sep, value = line.strip().removeprefix("export ").partition("=")
+        if sep and key.strip() == name:
+            return value.strip().strip("'\"")
+    return ""
+
+
+class OpenAICompatBackend:
+    """OpenAI-совместимый Chat Completions API (DeepSeek: `https://api.deepseek.com`).
+
+    Ключ берётся из переменной окружения `api_key_env` и никуда не пишется. Ответ запрашивается
+    в режиме `json_object`: схему JSON провайдер не проверяет, поэтому схема передаётся в
+    промпте (как во внешнем рантайме, `render_request`), ответ валидируется `jsonschema`,
+    а пустой или невалидный ответ, 429 и 5xx повторяются с паузой.
+    """
+
+    def __init__(
+        self,
+        base_url: str = "https://api.deepseek.com",
+        api_key_env: str = "DEEPSEEK_API_KEY",
+        temperature: float = 0.0,
+        timeout: int = 600,
+        max_tokens: int = 8192,
+        retries: int = 3,
+        extra: dict[str, Any] | None = None,
+    ) -> None:
+        import os
+
+        self.base_url = base_url.rstrip("/")
+        self.api_key = os.environ.get(api_key_env) or _dotenv_value(api_key_env)
+        if not self.api_key:
+            raise RuntimeError(
+                f"не задан ключ API: переменная окружения {api_key_env} или строка "
+                f"{api_key_env}=... в файле .env в корне репозитория"
+            )
+        self.temperature = temperature
+        self.timeout = timeout
+        self.max_tokens = max_tokens
+        self.retries = retries
+        # DeepSeek: без режима рассуждений — дешевле, быстрее и воспроизводимее (temperature 0)
+        self.extra = {"thinking": {"type": "disabled"}} if extra is None else extra
+
+    @property
+    def params(self) -> dict[str, Any]:
+        return {
+            "backend": "openai",
+            "base_url": self.base_url,
+            "temperature": self.temperature,
+            "max_tokens": self.max_tokens,
+            **self.extra,
+        }
+
+    def generate(self, model: str, req: LLMRequest) -> tuple[dict[str, Any], dict[str, Any]]:
+        import requests
+
+        body = {
+            "model": model,
+            "messages": [
+                {"role": "system", "content": req.system},
+                {"role": "user", "content": f"{req.prompt.strip()}\n\n---\n\n{_format_note(req)}"},
+            ],
+            "response_format": {"type": "json_object"},
+            "temperature": self.temperature,
+            "max_tokens": self.max_tokens,
+            "stream": False,
+            **self.extra,
+        }
+        headers = {"Authorization": f"Bearer {self.api_key}"}
+        t0 = time.monotonic()
+        last_error = ""
+        for attempt in range(self.retries + 1):
+            if attempt:
+                time.sleep(min(2**attempt, 20))
+            try:
+                resp = requests.post(
+                    f"{self.base_url}/chat/completions",
+                    json=body,
+                    headers=headers,
+                    timeout=self.timeout,
+                )
+            except requests.RequestException as exc:
+                last_error = f"{type(exc).__name__}"
+                continue
+            if resp.status_code == 429 or resp.status_code >= 500:
+                last_error = f"HTTP {resp.status_code}"
+                continue
+            resp.raise_for_status()
+            data = resp.json()
+            choice = data["choices"][0]
+            content = (choice["message"].get("content") or "").strip()
+            try:
+                parsed = json.loads(content)
+            except json.JSONDecodeError:
+                last_error = f"не JSON (finish_reason={choice.get('finish_reason')})"
+                continue
+            if not _valid(parsed, req.schema):
+                last_error = "ответ не проходит JSON-схему"
+                continue
+            u = data.get("usage") or {}
+            usage = {
+                "input_tokens": u.get("prompt_tokens", 0),
+                "output_tokens": u.get("completion_tokens", 0),
+                "cache_hit_tokens": u.get("prompt_cache_hit_tokens", 0),
+                "served_model": data.get("model"),
+                "system_fingerprint": data.get("system_fingerprint"),
+                "seconds": round(time.monotonic() - t0, 2),
+                "attempts": attempt + 1,
+            }
+            return parsed, usage
+        n = self.retries + 1
+        raise RuntimeError(f"{model}: нет валидного ответа за {n} попыток: {last_error}")
+
+
+def make_backend(mcfg: dict[str, Any], ollama_host: str = "http://localhost:11434"):
+    """Бэкенд по описанию модели из конфига; None — replay (только кэш)."""
+    kind = mcfg.get("backend")
+    if kind == "ollama":
+        return OllamaBackend(host=mcfg.get("host") or ollama_host)
+    if kind == "openai":
+        return OpenAICompatBackend(
+            base_url=mcfg.get("base_url", "https://api.deepseek.com"),
+            api_key_env=mcfg.get("api_key_env", "DEEPSEEK_API_KEY"),
+            max_tokens=int(mcfg.get("max_tokens", 8192)),
+        )
+    if kind in (None, "replay"):
+        return None
+    raise ValueError(f"неизвестный бэкенд {kind!r}")
+
+
+def _format_note(req: LLMRequest) -> str:
     schema = json.dumps(req.schema, ensure_ascii=False, indent=2)
     return (
-        f"{req.system.strip()}\n\n---\n\n{req.prompt.strip()}\n\n---\n\n"
         "Response format: return a single JSON object that validates against this JSON Schema "
         f"(no markdown fences, no comments, no extra keys):\n\n{schema}\n"
     )
+
+
+def render_request(req: LLMRequest) -> str:
+    """Текст запроса для внешней модели: системная часть, сообщение, схема ответа."""
+    return f"{req.system.strip()}\n\n---\n\n{req.prompt.strip()}\n\n---\n\n{_format_note(req)}"
 
 
 RESPONSES_SUBDIR = "responses"

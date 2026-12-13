@@ -14,13 +14,31 @@ CONTRADICTED. Квантификаторы: more_than выполнен при ф
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 from functools import cache
+from importlib import resources
 from pathlib import Path
 
 import yaml
 
-ONTOLOGY_PATH = Path(__file__).resolve().parents[3] / "configs" / "ontology.yaml"
+
+def _ontology_path() -> Path:
+    """Онтология: `DD_VERIFIER_ONTOLOGY` → `configs/ontology.yaml` в репозитории → копия в пакете.
+
+    Копия кладётся в колесо при сборке (`force-include` в pyproject.toml), поэтому установленный
+    пакет не зависит от структуры репозитория; при разработке читается файл из `configs/`.
+    """
+    env = os.environ.get("DD_VERIFIER_ONTOLOGY")
+    if env:
+        return Path(env)
+    repo = Path(__file__).resolve().parents[3] / "configs" / "ontology.yaml"
+    if repo.exists():
+        return repo
+    return Path(str(resources.files("dd_verifier") / "_configs" / "ontology.yaml"))
+
+
+ONTOLOGY_PATH = _ontology_path()
 EPS = 1e-9
 
 SUPPORTED, EXAGGERATED, CONTRADICTED = "SUPPORTED", "EXAGGERATED", "CONTRADICTED"

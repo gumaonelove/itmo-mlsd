@@ -166,6 +166,29 @@ def locate_quote(doc_name: str, text: str, quote: str) -> dict[str, int] | None:
     return None  # цитата пересекает границу абзацев
 
 
+def locate_all(doc_name: str, text: str, quote: str) -> list[dict[str, int]]:
+    """Все места, где встречается точная подстрока `quote` (без повторов, по порядку).
+
+    `locate_quote` берёт первое вхождение; если та же фраза стоит на нескольких слайдах или в
+    нескольких абзацах, ссылка на источник неоднозначна, и аналитику стоит об этом сказать.
+    """
+    quote = quote.strip()
+    if not quote:
+        return []
+    out: list[dict[str, int]] = []
+    for marker, key in ((SLIDE_RE, "slide"), (PAGE_RE, "page")):
+        marks = list(marker.finditer(text))
+        if marks:
+            for m in re.finditer(re.escape(quote), text):
+                before = [x for x in marks if x.start() <= m.start()]
+                if before:
+                    loc = {key: int(before[-1].group(1))}
+                    if loc not in out:
+                        out.append(loc)
+            return out
+    return [{"paragraph": i} for i, par in enumerate(split_blocks(text), start=1) if quote in par]
+
+
 # ---------------------------------------------------------------------------
 # Числа
 # ---------------------------------------------------------------------------

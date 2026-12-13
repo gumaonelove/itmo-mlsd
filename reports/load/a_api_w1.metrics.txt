@@ -1,0 +1,212 @@
+# HELP python_gc_objects_collected_total Objects collected during gc
+# TYPE python_gc_objects_collected_total counter
+python_gc_objects_collected_total{generation="0"} 589188.0
+python_gc_objects_collected_total{generation="1"} 73348.0
+python_gc_objects_collected_total{generation="2"} 5681.0
+# HELP python_gc_objects_uncollectable_total Uncollectable objects found during GC
+# TYPE python_gc_objects_uncollectable_total counter
+python_gc_objects_uncollectable_total{generation="0"} 0.0
+python_gc_objects_uncollectable_total{generation="1"} 0.0
+python_gc_objects_uncollectable_total{generation="2"} 0.0
+# HELP python_gc_collections_total Number of times this generation was collected
+# TYPE python_gc_collections_total counter
+python_gc_collections_total{generation="0"} 5533.0
+python_gc_collections_total{generation="1"} 503.0
+python_gc_collections_total{generation="2"} 40.0
+# HELP python_info Python platform information
+# TYPE python_info gauge
+python_info{implementation="CPython",major="3",minor="12",patchlevel="13",version="3.12.13"} 1.0
+# HELP ddv_http_requests_total HTTP-запросы к API
+# TYPE ddv_http_requests_total counter
+ddv_http_requests_total{method="GET",route="/health",status="200"} 2.0
+ddv_http_requests_total{method="POST",route="/v1/deals",status="202"} 5.0
+ddv_http_requests_total{method="GET",route="/v1/deals/{deal_id}",status="200"} 19027.0
+ddv_http_requests_total{method="GET",route="/v1/deals",status="200"} 5.0
+ddv_http_requests_total{method="GET",route="/v1/deals/{deal_id}/registry",status="200"} 16460.0
+ddv_http_requests_total{method="GET",route="/v1/deals/{deal_id}/report",status="200"} 8234.0
+ddv_http_requests_total{method="POST",route="/v1/deals",status="200"} 2778.0
+ddv_http_requests_total{method="POST",route="/v1/deals/{deal_id}/claims/{claim_id}/recheck",status="200"} 8186.0
+# HELP ddv_http_requests_created HTTP-запросы к API
+# TYPE ddv_http_requests_created gauge
+ddv_http_requests_created{method="GET",route="/health",status="200"} 1.7971878292228749e+09
+ddv_http_requests_created{method="POST",route="/v1/deals",status="202"} 1.797187829398467e+09
+ddv_http_requests_created{method="GET",route="/v1/deals/{deal_id}",status="200"} 1.797187829451139e+09
+ddv_http_requests_created{method="GET",route="/v1/deals",status="200"} 1.79718784593202e+09
+ddv_http_requests_created{method="GET",route="/v1/deals/{deal_id}/registry",status="200"} 1.797187845935116e+09
+ddv_http_requests_created{method="GET",route="/v1/deals/{deal_id}/report",status="200"} 1.797187845993563e+09
+ddv_http_requests_created{method="POST",route="/v1/deals",status="200"} 1.797187845993626e+09
+ddv_http_requests_created{method="POST",route="/v1/deals/{deal_id}/claims/{claim_id}/recheck",status="200"} 1.7971878460464919e+09
+# HELP ddv_http_request_seconds Время ответа API
+# TYPE ddv_http_request_seconds histogram
+ddv_http_request_seconds_bucket{le="0.005",method="GET",route="/health"} 2.0
+ddv_http_request_seconds_bucket{le="0.01",method="GET",route="/health"} 2.0
+ddv_http_request_seconds_bucket{le="0.025",method="GET",route="/health"} 2.0
+ddv_http_request_seconds_bucket{le="0.05",method="GET",route="/health"} 2.0
+ddv_http_request_seconds_bucket{le="0.1",method="GET",route="/health"} 2.0
+ddv_http_request_seconds_bucket{le="0.25",method="GET",route="/health"} 2.0
+ddv_http_request_seconds_bucket{le="0.5",method="GET",route="/health"} 2.0
+ddv_http_request_seconds_bucket{le="1.0",method="GET",route="/health"} 2.0
+ddv_http_request_seconds_bucket{le="2.5",method="GET",route="/health"} 2.0
+ddv_http_request_seconds_bucket{le="5.0",method="GET",route="/health"} 2.0
+ddv_http_request_seconds_bucket{le="10.0",method="GET",route="/health"} 2.0
+ddv_http_request_seconds_bucket{le="+Inf",method="GET",route="/health"} 2.0
+ddv_http_request_seconds_count{method="GET",route="/health"} 2.0
+ddv_http_request_seconds_sum{method="GET",route="/health"} 0.0013626260001728951
+ddv_http_request_seconds_bucket{le="0.005",method="POST",route="/v1/deals"} 1532.0
+ddv_http_request_seconds_bucket{le="0.01",method="POST",route="/v1/deals"} 1609.0
+ddv_http_request_seconds_bucket{le="0.025",method="POST",route="/v1/deals"} 1736.0
+ddv_http_request_seconds_bucket{le="0.05",method="POST",route="/v1/deals"} 1872.0
+ddv_http_request_seconds_bucket{le="0.1",method="POST",route="/v1/deals"} 2212.0
+ddv_http_request_seconds_bucket{le="0.25",method="POST",route="/v1/deals"} 2758.0
+ddv_http_request_seconds_bucket{le="0.5",method="POST",route="/v1/deals"} 2783.0
+ddv_http_request_seconds_bucket{le="1.0",method="POST",route="/v1/deals"} 2783.0
+ddv_http_request_seconds_bucket{le="2.5",method="POST",route="/v1/deals"} 2783.0
+ddv_http_request_seconds_bucket{le="5.0",method="POST",route="/v1/deals"} 2783.0
+ddv_http_request_seconds_bucket{le="10.0",method="POST",route="/v1/deals"} 2783.0
+ddv_http_request_seconds_bucket{le="+Inf",method="POST",route="/v1/deals"} 2783.0
+ddv_http_request_seconds_count{method="POST",route="/v1/deals"} 2783.0
+ddv_http_request_seconds_sum{method="POST",route="/v1/deals"} 125.27581938799767
+ddv_http_request_seconds_bucket{le="0.005",method="GET",route="/v1/deals/{deal_id}"} 10303.0
+ddv_http_request_seconds_bucket{le="0.01",method="GET",route="/v1/deals/{deal_id}"} 10874.0
+ddv_http_request_seconds_bucket{le="0.025",method="GET",route="/v1/deals/{deal_id}"} 11466.0
+ddv_http_request_seconds_bucket{le="0.05",method="GET",route="/v1/deals/{deal_id}"} 11991.0
+ddv_http_request_seconds_bucket{le="0.1",method="GET",route="/v1/deals/{deal_id}"} 12541.0
+ddv_http_request_seconds_bucket{le="0.25",method="GET",route="/v1/deals/{deal_id}"} 14481.0
+ddv_http_request_seconds_bucket{le="0.5",method="GET",route="/v1/deals/{deal_id}"} 18048.0
+ddv_http_request_seconds_bucket{le="1.0",method="GET",route="/v1/deals/{deal_id}"} 19027.0
+ddv_http_request_seconds_bucket{le="2.5",method="GET",route="/v1/deals/{deal_id}"} 19027.0
+ddv_http_request_seconds_bucket{le="5.0",method="GET",route="/v1/deals/{deal_id}"} 19027.0
+ddv_http_request_seconds_bucket{le="10.0",method="GET",route="/v1/deals/{deal_id}"} 19027.0
+ddv_http_request_seconds_bucket{le="+Inf",method="GET",route="/v1/deals/{deal_id}"} 19027.0
+ddv_http_request_seconds_count{method="GET",route="/v1/deals/{deal_id}"} 19027.0
+ddv_http_request_seconds_sum{method="GET",route="/v1/deals/{deal_id}"} 2338.8461608250086
+ddv_http_request_seconds_bucket{le="0.005",method="GET",route="/v1/deals"} 5.0
+ddv_http_request_seconds_bucket{le="0.01",method="GET",route="/v1/deals"} 5.0
+ddv_http_request_seconds_bucket{le="0.025",method="GET",route="/v1/deals"} 5.0
+ddv_http_request_seconds_bucket{le="0.05",method="GET",route="/v1/deals"} 5.0
+ddv_http_request_seconds_bucket{le="0.1",method="GET",route="/v1/deals"} 5.0
+ddv_http_request_seconds_bucket{le="0.25",method="GET",route="/v1/deals"} 5.0
+ddv_http_request_seconds_bucket{le="0.5",method="GET",route="/v1/deals"} 5.0
+ddv_http_request_seconds_bucket{le="1.0",method="GET",route="/v1/deals"} 5.0
+ddv_http_request_seconds_bucket{le="2.5",method="GET",route="/v1/deals"} 5.0
+ddv_http_request_seconds_bucket{le="5.0",method="GET",route="/v1/deals"} 5.0
+ddv_http_request_seconds_bucket{le="10.0",method="GET",route="/v1/deals"} 5.0
+ddv_http_request_seconds_bucket{le="+Inf",method="GET",route="/v1/deals"} 5.0
+ddv_http_request_seconds_count{method="GET",route="/v1/deals"} 5.0
+ddv_http_request_seconds_sum{method="GET",route="/v1/deals"} 0.013483750999967015
+ddv_http_request_seconds_bucket{le="0.005",method="GET",route="/v1/deals/{deal_id}/registry"} 8578.0
+ddv_http_request_seconds_bucket{le="0.01",method="GET",route="/v1/deals/{deal_id}/registry"} 9385.0
+ddv_http_request_seconds_bucket{le="0.025",method="GET",route="/v1/deals/{deal_id}/registry"} 10027.0
+ddv_http_request_seconds_bucket{le="0.05",method="GET",route="/v1/deals/{deal_id}/registry"} 10533.0
+ddv_http_request_seconds_bucket{le="0.1",method="GET",route="/v1/deals/{deal_id}/registry"} 11238.0
+ddv_http_request_seconds_bucket{le="0.25",method="GET",route="/v1/deals/{deal_id}/registry"} 14106.0
+ddv_http_request_seconds_bucket{le="0.5",method="GET",route="/v1/deals/{deal_id}/registry"} 16349.0
+ddv_http_request_seconds_bucket{le="1.0",method="GET",route="/v1/deals/{deal_id}/registry"} 16460.0
+ddv_http_request_seconds_bucket{le="2.5",method="GET",route="/v1/deals/{deal_id}/registry"} 16460.0
+ddv_http_request_seconds_bucket{le="5.0",method="GET",route="/v1/deals/{deal_id}/registry"} 16460.0
+ddv_http_request_seconds_bucket{le="10.0",method="GET",route="/v1/deals/{deal_id}/registry"} 16460.0
+ddv_http_request_seconds_bucket{le="+Inf",method="GET",route="/v1/deals/{deal_id}/registry"} 16460.0
+ddv_http_request_seconds_count{method="GET",route="/v1/deals/{deal_id}/registry"} 16460.0
+ddv_http_request_seconds_sum{method="GET",route="/v1/deals/{deal_id}/registry"} 1403.5291896320095
+ddv_http_request_seconds_bucket{le="0.005",method="GET",route="/v1/deals/{deal_id}/report"} 4456.0
+ddv_http_request_seconds_bucket{le="0.01",method="GET",route="/v1/deals/{deal_id}/report"} 4751.0
+ddv_http_request_seconds_bucket{le="0.025",method="GET",route="/v1/deals/{deal_id}/report"} 5049.0
+ddv_http_request_seconds_bucket{le="0.05",method="GET",route="/v1/deals/{deal_id}/report"} 5321.0
+ddv_http_request_seconds_bucket{le="0.1",method="GET",route="/v1/deals/{deal_id}/report"} 5699.0
+ddv_http_request_seconds_bucket{le="0.25",method="GET",route="/v1/deals/{deal_id}/report"} 7133.0
+ddv_http_request_seconds_bucket{le="0.5",method="GET",route="/v1/deals/{deal_id}/report"} 8173.0
+ddv_http_request_seconds_bucket{le="1.0",method="GET",route="/v1/deals/{deal_id}/report"} 8234.0
+ddv_http_request_seconds_bucket{le="2.5",method="GET",route="/v1/deals/{deal_id}/report"} 8234.0
+ddv_http_request_seconds_bucket{le="5.0",method="GET",route="/v1/deals/{deal_id}/report"} 8234.0
+ddv_http_request_seconds_bucket{le="10.0",method="GET",route="/v1/deals/{deal_id}/report"} 8234.0
+ddv_http_request_seconds_bucket{le="+Inf",method="GET",route="/v1/deals/{deal_id}/report"} 8234.0
+ddv_http_request_seconds_count{method="GET",route="/v1/deals/{deal_id}/report"} 8234.0
+ddv_http_request_seconds_sum{method="GET",route="/v1/deals/{deal_id}/report"} 673.3020455779792
+ddv_http_request_seconds_bucket{le="0.005",method="POST",route="/v1/deals/{deal_id}/claims/{claim_id}/recheck"} 1693.0
+ddv_http_request_seconds_bucket{le="0.01",method="POST",route="/v1/deals/{deal_id}/claims/{claim_id}/recheck"} 3137.0
+ddv_http_request_seconds_bucket{le="0.025",method="POST",route="/v1/deals/{deal_id}/claims/{claim_id}/recheck"} 4163.0
+ddv_http_request_seconds_bucket{le="0.05",method="POST",route="/v1/deals/{deal_id}/claims/{claim_id}/recheck"} 4611.0
+ddv_http_request_seconds_bucket{le="0.1",method="POST",route="/v1/deals/{deal_id}/claims/{claim_id}/recheck"} 4873.0
+ddv_http_request_seconds_bucket{le="0.25",method="POST",route="/v1/deals/{deal_id}/claims/{claim_id}/recheck"} 5325.0
+ddv_http_request_seconds_bucket{le="0.5",method="POST",route="/v1/deals/{deal_id}/claims/{claim_id}/recheck"} 6428.0
+ddv_http_request_seconds_bucket{le="1.0",method="POST",route="/v1/deals/{deal_id}/claims/{claim_id}/recheck"} 7459.0
+ddv_http_request_seconds_bucket{le="2.5",method="POST",route="/v1/deals/{deal_id}/claims/{claim_id}/recheck"} 8171.0
+ddv_http_request_seconds_bucket{le="5.0",method="POST",route="/v1/deals/{deal_id}/claims/{claim_id}/recheck"} 8186.0
+ddv_http_request_seconds_bucket{le="10.0",method="POST",route="/v1/deals/{deal_id}/claims/{claim_id}/recheck"} 8186.0
+ddv_http_request_seconds_bucket{le="+Inf",method="POST",route="/v1/deals/{deal_id}/claims/{claim_id}/recheck"} 8186.0
+ddv_http_request_seconds_count{method="POST",route="/v1/deals/{deal_id}/claims/{claim_id}/recheck"} 8186.0
+ddv_http_request_seconds_sum{method="POST",route="/v1/deals/{deal_id}/claims/{claim_id}/recheck"} 2384.630471693017
+# HELP ddv_http_request_seconds_created Время ответа API
+# TYPE ddv_http_request_seconds_created gauge
+ddv_http_request_seconds_created{method="GET",route="/health"} 1.797187829222891e+09
+ddv_http_request_seconds_created{method="POST",route="/v1/deals"} 1.797187829398479e+09
+ddv_http_request_seconds_created{method="GET",route="/v1/deals/{deal_id}"} 1.7971878294511511e+09
+ddv_http_request_seconds_created{method="GET",route="/v1/deals"} 1.797187845932033e+09
+ddv_http_request_seconds_created{method="GET",route="/v1/deals/{deal_id}/registry"} 1.797187845935127e+09
+ddv_http_request_seconds_created{method="GET",route="/v1/deals/{deal_id}/report"} 1.7971878459935749e+09
+ddv_http_request_seconds_created{method="POST",route="/v1/deals/{deal_id}/claims/{claim_id}/recheck"} 1.797187846046504e+09
+# HELP ddv_deals_submitted_total Принятые сделки
+# TYPE ddv_deals_submitted_total counter
+ddv_deals_submitted_total{created="true"} 5.0
+ddv_deals_submitted_total{created="false"} 2778.0
+# HELP ddv_deals_submitted_created Принятые сделки
+# TYPE ddv_deals_submitted_created gauge
+ddv_deals_submitted_created{created="true"} 1.797187829398352e+09
+ddv_deals_submitted_created{created="false"} 1.797187845992982e+09
+# HELP ddv_deals_finished_total Завершённые сделки
+# TYPE ddv_deals_finished_total counter
+# HELP ddv_deal_seconds Время прогона сделки воркером
+# TYPE ddv_deal_seconds histogram
+ddv_deal_seconds_bucket{le="1.0"} 0.0
+ddv_deal_seconds_bucket{le="2.0"} 0.0
+ddv_deal_seconds_bucket{le="5.0"} 0.0
+ddv_deal_seconds_bucket{le="10.0"} 0.0
+ddv_deal_seconds_bucket{le="30.0"} 0.0
+ddv_deal_seconds_bucket{le="60.0"} 0.0
+ddv_deal_seconds_bucket{le="120.0"} 0.0
+ddv_deal_seconds_bucket{le="300.0"} 0.0
+ddv_deal_seconds_bucket{le="600.0"} 0.0
+ddv_deal_seconds_bucket{le="1800.0"} 0.0
+ddv_deal_seconds_bucket{le="3600.0"} 0.0
+ddv_deal_seconds_bucket{le="+Inf"} 0.0
+ddv_deal_seconds_count 0.0
+ddv_deal_seconds_sum 0.0
+# HELP ddv_deal_seconds_created Время прогона сделки воркером
+# TYPE ddv_deal_seconds_created gauge
+ddv_deal_seconds_created 1.797187828393651e+09
+# HELP ddv_queue_wait_seconds Ожидание сделки в очереди
+# TYPE ddv_queue_wait_seconds histogram
+ddv_queue_wait_seconds_bucket{le="0.1"} 0.0
+ddv_queue_wait_seconds_bucket{le="0.5"} 0.0
+ddv_queue_wait_seconds_bucket{le="1.0"} 0.0
+ddv_queue_wait_seconds_bucket{le="5.0"} 0.0
+ddv_queue_wait_seconds_bucket{le="10.0"} 0.0
+ddv_queue_wait_seconds_bucket{le="30.0"} 0.0
+ddv_queue_wait_seconds_bucket{le="60.0"} 0.0
+ddv_queue_wait_seconds_bucket{le="300.0"} 0.0
+ddv_queue_wait_seconds_bucket{le="900.0"} 0.0
+ddv_queue_wait_seconds_bucket{le="3600.0"} 0.0
+ddv_queue_wait_seconds_bucket{le="+Inf"} 0.0
+ddv_queue_wait_seconds_count 0.0
+ddv_queue_wait_seconds_sum 0.0
+# HELP ddv_queue_wait_seconds_created Ожидание сделки в очереди
+# TYPE ddv_queue_wait_seconds_created gauge
+ddv_queue_wait_seconds_created 1.797187828393675e+09
+# HELP ddv_llm_calls_total Вызовы LLM
+# TYPE ddv_llm_calls_total counter
+# HELP ddv_llm_tokens_total Токены LLM
+# TYPE ddv_llm_tokens_total counter
+# HELP ddv_llm_usd_total Оценка стоимости LLM, $
+# TYPE ddv_llm_usd_total counter
+# HELP ddv_claim_verdicts_total Вердикты утверждений
+# TYPE ddv_claim_verdicts_total counter
+# HELP ddv_queue_depth Задачи в очереди
+# TYPE ddv_queue_depth gauge
+ddv_queue_depth{state="pending"} 0.0
+ddv_queue_depth{state="running"} 0.0
+# HELP ddv_rechecks_total Перепроверки утверждений аналитиком (FR6)
+# TYPE ddv_rechecks_total counter
+ddv_rechecks_total 8186.0
+# HELP ddv_rechecks_created Перепроверки утверждений аналитиком (FR6)
+# TYPE ddv_rechecks_created gauge
+ddv_rechecks_created 1.797187828393715e+09

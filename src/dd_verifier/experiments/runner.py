@@ -18,7 +18,7 @@ import yaml
 
 from dd_verifier.data import company_dirs, load_claims, load_documents
 from dd_verifier.evaluation import CompanyEval, aggregate, constant_supported, evaluate_company
-from dd_verifier.pipeline.llm import CachedClient, OllamaBackend
+from dd_verifier.pipeline.llm import CachedClient, make_backend
 from dd_verifier.pipeline.schema import Prediction, RunContext
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -111,10 +111,10 @@ def load_config(path: Path | None = None) -> dict[str, Any]:
 def make_client(model: str, cfg: dict[str, Any], replay_only: bool = False) -> CachedClient:
     """Клиент модели из секции models конфига."""
     mcfg = (cfg.get("models") or {}).get(model, {})
-    backend = None
-    if mcfg.get("backend") == "ollama" and not replay_only:
-        backend = OllamaBackend(host=mcfg.get("host", "http://localhost:11434"))
-    return CachedClient(model=model, backend=backend, backend_model=mcfg.get("ollama_name"))
+    backend = None if replay_only else make_backend(mcfg)
+    return CachedClient(
+        model=model, backend=backend, backend_model=mcfg.get("ollama_name") or mcfg.get("api_model")
+    )
 
 
 def run_experiment(

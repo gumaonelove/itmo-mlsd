@@ -1,6 +1,7 @@
 """Оценка систем проверки: сопоставление с эталоном, метрики, интервалы и сравнение."""
 
 from dd_verifier.evaluation.matching import (
+    informative_match,
     location_key,
     match_claims,
     quote_overlap,
@@ -40,6 +41,7 @@ __all__ = [
     "evaluate_company",
     "expected_cost",
     "has_evidence",
+    "informative_match",
     "location_key",
     "match_claims",
     "metrics_from_stats",

@@ -1,0 +1,49 @@
+# Локальное развёртывание сервиса (дизайн-документ, 4.2).
+#   docker compose up -d --build                    # API + 1 воркер, модель из кэша (replay)
+#   docker compose up -d --scale worker=3           # горизонтальное масштабирование воркеров
+#   docker compose --profile local-llm up -d        # + Ollama для open-weight модели (DDV_MODEL=glm-4.7-flash)
+#   docker compose --profile monitoring up -d       # + Prometheus на :9090
+x-ddv: &ddv
+  build: .
+  image: dd-verifier:0.4
+  environment:
+    DDV_WORKDIR: /data
+    DDV_MODEL: ${DDV_MODEL:-claude-opus-5-5}
+    DDV_OLLAMA_HOST: http://ollama:11434
+    DDV_API_TOKEN: ${DDV_API_TOKEN:-}
+    DDV_WORKER_CONCURRENCY: ${DDV_WORKER_CONCURRENCY:-1}
+  volumes:
+    - ddv-data:/data
+    - ddv-llm-cache:/app/experiments/llm_cache
+  restart: unless-stopped
+
+services:
+  api:
+    <<: *ddv
+    command: ["api", "--workers", "2"]
+    ports: ["127.0.0.1:8000:8000"]
+
+  worker:
+    <<: *ddv
+    command: ["worker", "--metrics-port", "9101"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9101/metrics', timeout=2)"]
+      interval: 15s
+
+  ollama:
+    image: ollama/ollama:0.13.5
+    profiles: ["local-llm"]
+    volumes: [ollama-models:/root/.ollama]
+    environment:
+      OLLAMA_NUM_PARALLEL: "2"
+
+  prometheus:
+    image: prom/prometheus:v3.8.1
+    profiles: ["monitoring"]
+    volumes: [./deploy/prometheus.yml:/etc/prometheus/prometheus.yml:ro]
+    ports: ["127.0.0.1:9090:9090"]
+
+volumes:
+  ddv-data:
+  ddv-llm-cache:
+  ollama-models:

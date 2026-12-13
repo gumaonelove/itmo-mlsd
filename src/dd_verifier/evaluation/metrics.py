@@ -17,7 +17,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from dd_verifier.evaluation.matching import match_claims
+from dd_verifier.evaluation.matching import location_text, match_claims
 from dd_verifier.metrics import load_ontology, normalize_name
 from dd_verifier.pipeline.schema import FLAG_VERDICTS, NUMERIC_TYPES, Prediction
 
@@ -191,12 +191,18 @@ class CompanyEval:
 
 def _pred_cols(p: Prediction, documents: dict[str, str] | None) -> dict[str, Any]:
     quote_ok = None if documents is None else bool(p.quote) and p.quote in documents.get(p.doc, "")
+    # Ревью ДЗ №3: цитата есть в документе, но на том ли слайде (странице, абзаце) она стоит.
+    location_ok = None
+    if quote_ok:
+        place = location_text(documents.get(p.doc, ""), p.location)
+        location_ok = place is not None and p.quote in place
     return {
         "pred_verdict": p.verdict,
         "pred_claim_type": p.claim_type,
         "computed_value": _nn(p.computed_value),
         "has_evidence": has_evidence(p),
         "quote_ok": quote_ok,
+        "location_ok": location_ok,
     }
 
 
@@ -395,8 +401,10 @@ def company_stats(ev: CompanyEval) -> dict[str, float]:
         checked = q.map(lambda x: x is not None and not (isinstance(x, float) and math.isnan(x)))
         s["n_quote_checked"] = int(checked.sum())
         s["n_quote_ok"] = int(_true(q).sum())
+        loc_ok = predicted["location_ok"] if "location_ok" in predicted else pd.Series(dtype=object)
+        s["n_location_ok"] = int(_true(loc_ok).sum())
     else:
-        s["n_quote_checked"] = s["n_quote_ok"] = 0
+        s["n_quote_checked"] = s["n_quote_ok"] = s["n_location_ok"] = 0
     # семейства
     if len(fam):
         flag, over = fam["gold_flag"], fam["gold_overstatement"]
@@ -481,6 +489,8 @@ def metrics_from_stats(s: dict[str, Any]) -> dict[str, np.ndarray]:
         "variant_acc": _div(s["variant_ok"], s["n_matched"]),
         "evidence_rate": _div(s["n_evidence"], s["n_pred"]),
         "quote_ok_rate": _div(s["n_quote_ok"], s["n_quote_checked"]),
+        # доля цитат, найденных именно на указанном слайде / странице / абзаце (критерий 3.3)
+        "location_ok_rate": _div(s["n_location_ok"], s["n_quote_ok"]),
     }
     for k in (
         "n_gold",

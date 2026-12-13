@@ -13,6 +13,7 @@ repos:
       - id: end-of-file-fixer
       - id: mixed-line-ending
         args: [--fix=lf]
+        exclude: ^reports/load/.*\.csv$  # сырой вывод locust (CRLF), не правим руками
       - id: check-yaml
       - id: check-toml
       - id: check-json

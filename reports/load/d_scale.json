@@ -1,0 +1,74 @@
+[
+  {
+    "factor": 1,
+    "invoice_rows": 9539,
+    "invoices_csv_mb": 0.8,
+    "load_seconds": 0.03,
+    "deal_seconds": 0.08,
+    "per_claim_seconds": 0.004,
+    "claims": 20,
+    "peak_rss_mb": 150,
+    "llm_pending": 0,
+    "warnings": []
+  },
+  {
+    "factor": 10,
+    "invoice_rows": 95390,
+    "invoices_csv_mb": 8.4,
+    "load_seconds": 0.16,
+    "deal_seconds": 0.34,
+    "per_claim_seconds": 0.017,
+    "claims": 20,
+    "peak_rss_mb": 262,
+    "llm_pending": 0,
+    "warnings": []
+  },
+  {
+    "factor": 30,
+    "invoice_rows": 286170,
+    "invoices_csv_mb": 25.6,
+    "load_seconds": 0.44,
+    "deal_seconds": 0.92,
+    "per_claim_seconds": 0.046,
+    "claims": 20,
+    "peak_rss_mb": 535,
+    "llm_pending": 0,
+    "warnings": []
+  },
+  {
+    "factor": 60,
+    "invoice_rows": 572340,
+    "invoices_csv_mb": 51.3,
+    "load_seconds": 0.84,
+    "deal_seconds": 1.78,
+    "per_claim_seconds": 0.089,
+    "claims": 20,
+    "peak_rss_mb": 897,
+    "llm_pending": 0,
+    "warnings": []
+  },
+  {
+    "factor": 105,
+    "invoice_rows": 1001595,
+    "invoices_csv_mb": 90.0,
+    "load_seconds": 1.46,
+    "deal_seconds": 3.11,
+    "per_claim_seconds": 0.155,
+    "claims": 20,
+    "peak_rss_mb": 1448,
+    "llm_pending": 0,
+    "warnings": []
+  },
+  {
+    "factor": 210,
+    "invoice_rows": 2003190,
+    "invoices_csv_mb": 182.0,
+    "load_seconds": 3.0,
+    "deal_seconds": 6.39,
+    "per_claim_seconds": 0.32,
+    "claims": 20,
+    "peak_rss_mb": 2815,
+    "llm_pending": 0,
+    "warnings": []
+  }
+]

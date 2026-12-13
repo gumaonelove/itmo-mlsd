@@ -91,7 +91,8 @@ def build_ledger(invoices: pd.DataFrame, fx_rates: pd.DataFrame) -> pd.DataFrame
     по одной на каждый месяц периода услуги каждого не-void инвойса. Кредит-ноты имеют
     отрицательную сумму и поэтому вычитаются автоматически. net = amount − reseller_fee.
     Строки без курса (неизвестная валюта / месяц без курса) отбрасываются, их число
-    сохраняется в `ledger.attrs["dropped_no_fx"]`.
+    сохраняется в `ledger.attrs["dropped_no_fx"]`, а затронутые месяцы услуги — в
+    `ledger.attrs["no_fx_months"]`: метрики за эти месяцы `require` блокирует.
     """
     inv = invoices.loc[invoices["status"] != "void"].copy()
     m0 = _dt_month_idx(inv["service_period_start"])
@@ -102,6 +103,14 @@ def build_ledger(invoices: pd.DataFrame, fx_rates: pd.DataFrame) -> pd.DataFrame
     inv = inv.merge(rates, on=["fx_month", "currency"], how="left")
     dropped = int(inv["usd_rate"].isna().sum())
     keep = inv["usd_rate"].notna().to_numpy()
+    # месяцы, в которых выручка неполна из-за отброшенных инвойсов (ревью ДЗ №2)
+    no_fx_months = sorted(
+        {
+            month_from_index(int(i))
+            for a, k in zip(m0[~keep], n[~keep], strict=True)
+            for i in range(int(a), int(a) + int(k))
+        }
+    )
     inv, m0, n = inv.loc[keep].reset_index(drop=True), m0[keep], n[keep]
 
     rep = np.repeat(np.arange(len(inv)), n)
@@ -123,6 +132,7 @@ def build_ledger(invoices: pd.DataFrame, fx_rates: pd.DataFrame) -> pd.DataFrame
         }
     )
     ledger.attrs["dropped_no_fx"] = dropped
+    ledger.attrs["no_fx_months"] = no_fx_months
     return ledger
 
 
@@ -168,12 +178,44 @@ class DataRoom:
             return self.customer_mrr[month]
         return pd.Series(0.0, index=self.customer_mrr.index)
 
+    @cached_property
+    def unknown_customer_invoices(self) -> int:
+        """Инвойсы с customer_id, которого нет в справочнике (справочник неполон)."""
+        inv = self.invoices
+        known = set(self.customers["customer_id"])
+        return int((inv["customer_id"].notna() & ~inv["customer_id"].isin(known)).sum())
+
+    @cached_property
+    def missing_months(self) -> list[str]:
+        """Месяцы внутри покрытия, за которые в выгрузке нет ни одного инвойса.
+
+        Покрытие задают первый и последний инвойс, поэтому потерянный при выгрузке месяц внутри
+        него иначе выглядел бы как месяц без выручки (MRR = 0). У SaaS с помесячным биллингом
+        месяц без единого инвойса — признак неполной выгрузки, а не отсутствия операций.
+        """
+        valid = self.invoices.loc[self.invoices["status"] != "void"]
+        issued = set(valid["issue_date"].dt.strftime("%Y-%m"))
+        first, last = self.coverage
+        return [m for m in month_range(first, last) if m not in issued]
+
     def require(self, *months: str) -> None:
-        """Проверить, что все месяцы внутри покрытия, иначе `NotEnoughData`."""
+        """Проверить, что все месяцы внутри покрытия и есть в выгрузке, иначе `NotEnoughData`."""
         first, last = self.coverage
         bad = [m for m in months if not first <= m <= last]
         if bad:
             raise NotEnoughData(f"месяцы {bad} вне покрытия данными {first}..{last}")
+        no_fx = sorted(set(months) & set(self.ledger.attrs.get("no_fx_months", [])))
+        if no_fx:
+            raise NotEnoughData(
+                f"в месяцах {no_fx} есть инвойсы без курса валют: они отброшены, выручка "
+                "неполная, нужен курс или пересчёт компанией"
+            )
+        gaps = sorted(set(months) & set(self.missing_months))
+        if gaps:
+            raise NotEnoughData(
+                f"в выгрузке нет ни одного инвойса за {gaps}: месяц без операций нельзя отличить "
+                "от потерянных данных, нужен запрос полной выгрузки"
+            )
 
     def active_ids(self, month: str) -> list[str]:
         """Активные платящие клиенты на конец месяца (стандартное определение)."""

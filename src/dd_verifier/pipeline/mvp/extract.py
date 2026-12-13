@@ -18,6 +18,7 @@ from dd_verifier.pipeline.preprocess import (
     _YOY_RE,
     find_numbers,
     iter_blocks,
+    locate_all,
     locate_quote,
     parse_period,
     percent_growth_to_multiplier,
@@ -106,6 +107,9 @@ def _clean_claims(doc: str, text: str, response: dict[str, Any]) -> list[dict[st
         QUOTE_STATS["repaired" if repaired else "exact"] += 1
         claim = {k: raw.get(k) for k in SLOTS}
         claim.update(doc=doc, quote=quote, location=loc, repaired=repaired)
+        places = locate_all(doc, text, quote)
+        if len(places) > 1:  # та же фраза в нескольких местах: ссылка на источник неоднозначна
+            claim["location_candidates"] = places
         out.append(claim)
     return out
 
