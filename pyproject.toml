@@ -8,6 +8,7 @@ authors = [{ name = "Bulat Gumerov" }]
 requires-python = ">=3.12"
 dependencies = [
     "duckdb>=2.0.0",
+    "jsonschema>=4.26.0",
     "matplotlib>=3.11.2",
     "numpy>=2.5.4",
     "openpyxl>=3.1.5",

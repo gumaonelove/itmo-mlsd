@@ -1,0 +1,21 @@
+name: tests
+
+# Юнит-тесты на каждый пуш в любую ветку. Тесты самодостаточны: data/synthetic и data/external
+# в git не лежат (.gitignore), фикстуры строятся в памяти, а test_synth генерирует свой
+# маленький датасет во временный каталог. Сеть и LLM в тестах не используются.
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v10.3.3
+        with:
+          enable-cache: true
+      - name: Install dev dependencies
+        run: uv sync --locked --group dev
+      - name: Run tests
+        run: uv run pytest -q

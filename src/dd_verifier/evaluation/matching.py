@@ -1,0 +1,85 @@
+"""Сопоставление прогнозов с эталоном: то же место в документе и пересечение цитат по токенам."""
+
+from __future__ import annotations
+
+import json
+import re
+from typing import Any
+
+import pandas as pd
+
+from dd_verifier.pipeline.schema import Prediction
+
+TOKEN_RE = re.compile(r"\w+|[$%+<>]")
+
+
+def quote_tokens(text: str | None) -> set[str]:
+    """Токены цитаты: \\w+ и символы $ % + < > в нижнем регистре."""
+    return set(TOKEN_RE.findall(str(text or "").lower()))
+
+
+def quote_overlap(a: str | None, b: str | None) -> float:
+    """Пересечение цитат по токенам относительно более короткой: |A∩B| / min(|A|, |B|).
+
+    Короткая подцитата эталона из того же места (например, только название клиента) даёт 1,0,
+    а не штрафуется дважды как «не извлечено» + «лишнее». Пустые цитаты не совпадают ни с чем.
+    """
+    ta, tb = quote_tokens(a), quote_tokens(b)
+    if not ta or not tb:
+        return 0.0
+    return len(ta & tb) / min(len(ta), len(tb))
+
+
+def _jaccard(a: str | None, b: str | None) -> float:
+    """Жаккар токенов цитат — только для разрешения равенств quote_overlap при назначении."""
+    ta, tb = quote_tokens(a), quote_tokens(b)
+    if not ta or not tb:
+        return 0.0
+    return len(ta & tb) / len(ta | tb)
+
+
+def location_key(loc: Any) -> tuple:
+    """{'slide': 6} → (('slide', 6),): ключ места для сравнения (dict или JSON-строка)."""
+    if loc is None or (isinstance(loc, float) and pd.isna(loc)):
+        return ()
+    if isinstance(loc, str):
+        loc = json.loads(loc)
+    return tuple(sorted((str(k), int(v)) for k, v in dict(loc).items()))
+
+
+def match_claims(
+    preds: list[Prediction], gold: pd.DataFrame, min_overlap: float = 0.5
+) -> list[tuple[int | None, int | None]]:
+    """Пары (индекс прогноза, позиция строки эталона) один-к-одному.
+
+    Кандидаты: тот же doc и location, quote_overlap цитат (|A∩B| / min(|A|, |B|)) ≥ min_overlap;
+    назначение жадно по убыванию пересечения, при равенстве — по убыванию Жаккара (более полная
+    цитата), затем по порядку. (i, None) — лишний прогноз, (None, j) — не извлечено.
+    Индекс эталона — позиция строки (0..len(gold)-1), а не метка индекса DataFrame.
+    """
+    gold_docs = gold["doc"].tolist() if len(gold) else []
+    gold_locs = [location_key(x) for x in gold["location"]] if len(gold) else []
+    gold_quotes = gold["quote"].tolist() if len(gold) else []
+    cands = []
+    for i, p in enumerate(preds):
+        pk = location_key(p.location)
+        for j in range(len(gold_docs)):
+            if p.doc != gold_docs[j] or pk != gold_locs[j]:
+                continue
+            ov = quote_overlap(p.quote, gold_quotes[j])
+            if ov >= min_overlap and ov > 0:
+                cands.append((-ov, -_jaccard(p.quote, gold_quotes[j]), i, j))
+    cands.sort()
+    used_p: set[int] = set()
+    used_g: set[int] = set()
+    pairs: list[tuple[int | None, int | None]] = []
+    for _, _, i, j in cands:
+        if i in used_p or j in used_g:
+            continue
+        used_p.add(i)
+        used_g.add(j)
+        pairs.append((i, j))
+    pairs.sort(key=lambda x: x[1])
+    pairs += [(None, j) for j in range(len(gold_docs)) if j not in used_g]
+    pairs += [(i, None) for i in range(len(preds)) if i not in used_p]
+    return pairs

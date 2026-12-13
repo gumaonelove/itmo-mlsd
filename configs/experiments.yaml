@@ -1,0 +1,111 @@
+# Эксперименты этапа 2 (ДЗ №3): бейзлайны и MVP на dev-компаниях.
+# Запуск: uv run python -m dd_verifier.experiments run
+# Схема валидации — leave-one-company-out: few-shot примеры для компании берутся только
+# из остальных dev-компаний. Holdout в этих экспериментах не открывается.
+split: dev
+runs: 3            # прогонов на конфигурацию (нестабильность LLM, pass^3)
+bootstrap: 10000   # повторов кластерного бутстрепа по компаниям
+seed: 0
+
+# Модели. backend: replay — ответы только из кэша experiments/llm_cache (см. pipeline/llm.py);
+# ollama — локальная open-weight модель, промахи кэша досчитываются на месте.
+models:
+  claude-opus-5-5: {backend: replay}
+  glm-4.7-flash: {backend: ollama, ollama_name: "glm-4.7-flash-latest-bench-65536:latest"}
+
+experiments:
+  const:
+    system: const
+    runs: 1
+    note: константа «всё SUPPORTED» с оракульным извлечением
+  b0:
+    system: b0
+    runs: 1
+    note: правила — регулярки и словарь, без LLM
+  b1_v1:
+    system: b1
+    model: claude-opus-5-5
+    config: {prompt_version: v1}
+    note: LLM в лоб, исходный промпт
+  b1_v2:
+    system: b1
+    model: claude-opus-5-5
+    config: {prompt_version: v2}
+    note: LLM в лоб, промпт-чек-лист по априорным рискам (написан до первого прогона)
+  b1_v3:
+    system: b1
+    model: claude-opus-5-5
+    config: {prompt_version: v3}
+    note: "LLM в лоб после раунда правки по ошибкам на dev: исправлены агрегаты и единица цитаты"
+  mvp_fs0:
+    system: mvp
+    model: claude-opus-5-5
+    config: {n_fewshot: 0}
+    note: MVP без few-shot примеров
+  mvp_fs3:
+    system: mvp
+    model: claude-opus-5-5
+    config: {n_fewshot: 3}
+    note: MVP, 3 few-shot примера из других компаний
+  mvp_fs3_sc3:
+    system: mvp
+    model: claude-opus-5-5
+    runs: 1
+    config: {n_fewshot: 3, n_samples: 3}
+    note: MVP, 3 примера, самосогласованность по 3 сэмплам извлечения
+  mvp_fs3_glm:
+    system: mvp
+    model: glm-4.7-flash
+    runs: 1
+    config: {n_fewshot: 3}
+    note: >-
+      MVP на локальной open-weight модели (кандидат для закрытого контура); один прогон:
+      при temperature=0 декодирование жадное и прогоны совпадают побайтно
+
+  # Стресс-тест на сплите dev_paraphrase: те же компании, данные и эталон, документы
+  # переписаны с сохранением фактов (scripts/build_paraphrase_split.py). Настройки систем
+  # не меняются; counterpart — та же конфигурация на исходном dev.
+  b0_para:
+    system: b0
+    runs: 1
+    split: dev_paraphrase
+    counterpart: b0
+    note: правила на перефразированных документах
+  b1_v1_para:
+    system: b1
+    model: claude-opus-5-5
+    split: dev_paraphrase
+    counterpart: b1_v1
+    config: {prompt_version: v1}
+    note: LLM в лоб на перефразированных документах
+  b1_v2_para:
+    system: b1
+    model: claude-opus-5-5
+    split: dev_paraphrase
+    counterpart: b1_v2
+    config: {prompt_version: v2}
+    note: LLM в лоб (промпт v2) на перефразированных документах
+  b1_v3_para:
+    system: b1
+    model: claude-opus-5-5
+    split: dev_paraphrase
+    counterpart: b1_v3
+    config: {prompt_version: v3}
+    note: LLM в лоб (промпт v3) на перефразированных документах
+  mvp_fs3_para:
+    system: mvp
+    model: claude-opus-5-5
+    split: dev_paraphrase
+    counterpart: mvp_fs3
+    config: {n_fewshot: 3}
+    note: MVP на перефразированных документах
+  mvp_fs3_glm_para:
+    system: mvp
+    model: glm-4.7-flash
+    split: dev_paraphrase
+    counterpart: mvp_fs3_glm
+    runs: 1
+    config: {n_fewshot: 3}
+    note: >-
+      MVP на локальной модели, перефразированные документы; один прогон (temperature=0,
+      ответы детерминированы)

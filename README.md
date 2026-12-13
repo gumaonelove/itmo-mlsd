@@ -39,8 +39,15 @@ data room (инвойсы,     ─┘        (LLM)                  (LLM)       
 | ДЗ | Содержание | Ветка | Статус |
 | --- | --- | --- | --- |
 | 1 | Сетап репозитория (ruff, pre-commit, CI); дизайн-документ: цели, требования, скоуп, предпосылки, постановка задачи, блок-схема | `hw_1` | принято ([PR #1](https://github.com/gumaonelove/itmo-mlsd/pull/1)) |
-| 2 | EDA (названия KPI в проспектах SEC, реальная выгрузка инвойсов, синтетический data room); онтология метрик, библиотека метрик, генератор синтетики с каталогом расхождений; дизайн-документ v0.4: раздел [2.3 «Этапы решения задачи»](docs/ml_system_design_doc.md#23-этапы-решения-задачи) | `hw_2` | на ревью |
-| 3+ | Бейзлайны и MVP, анализ ошибок, внедрение | `hw_n` | — |
+| 2 | EDA (названия KPI в проспектах SEC, реальная выгрузка инвойсов, синтетический data room); онтология метрик, библиотека метрик, генератор синтетики с каталогом расхождений; дизайн-документ v0.4: раздел [2.3 «Этапы решения задачи»](docs/ml_system_design_doc.md#23-этапы-решения-задачи) | `hw_2` | принято ([PR #2](https://github.com/gumaonelove/itmo-mlsd/pull/2)) |
+| 3 | Предобработка документов; бейзлайны (константа, правила B0, «LLM в лоб» B1) и MVP-пайплайн; оценка на dev и стресс-тест на перефразированных документах; дизайн-документ v0.7: раздел [3 «Подготовка пилота»](docs/ml_system_design_doc.md#3-подготовка-пилота) | `hw_3` | на ревью |
+| 4+ | Golden set v1 и финальная оценка на holdout (гейт G1), анализ ошибок, отчёт аналитику, внедрение | `hw_n` | — |
+
+Где смотреть ДЗ №3:
+
+- результаты и выводы: [`reports/experiments/README.md`](reports/experiments/README.md), полные таблицы — [`reports/experiments/hw3_dev_tables.md`](reports/experiments/hw3_dev_tables.md);
+- код: предобработка и системы — [`src/dd_verifier/pipeline/`](src/dd_verifier/pipeline/) (`preprocess.py`, `b0.py`, `b1.py`, `mvp/`), оценка — [`src/dd_verifier/evaluation/`](src/dd_verifier/evaluation/), раннер экспериментов — [`src/dd_verifier/experiments/`](src/dd_verifier/experiments/), конфигурации — [`configs/experiments.yaml`](configs/experiments.yaml);
+- раздел о пилоте: [дизайн-документ, раздел 3](docs/ml_system_design_doc.md#3-подготовка-пилота); итоги этапа 2 — [там же, «Результат этапа 2»](docs/ml_system_design_doc.md#результат-этапа-2).
 
 Где смотреть ДЗ №2:
 
@@ -50,7 +57,10 @@ data room (инвойсы,     ─┘        (LLM)                  (LLM)       
 - карточка данных: [`data/README.md`](data/README.md);
 - этапы решения задачи: [дизайн-документ, раздел 2.3](docs/ml_system_design_doc.md#23-этапы-решения-задачи).
 
-Не готово: вторая часть EDA 01 — корпус KPI-предложений из проспектов SEC (квалификаторы, периоды, определения). Частоты терминов и список проспектов уже есть; для скачивания документов архив SEC требует контакт в User-Agent, его задаёт автор (см. ниже).
+Не готово:
+
+- финальная оценка на holdout и решение по гейту G1: holdout закрыт до заморозки golden set v1 (этап 3 дизайн-документа), метрики ДЗ №3 — только dev;
+- вторая часть EDA 01 — корпус KPI-предложений из проспектов SEC (квалификаторы, периоды, определения). Частоты терминов и список проспектов уже есть; для скачивания документов архив SEC требует контакт в User-Agent, его задаёт автор (см. ниже).
 
 ## Структура репозитория
 
@@ -62,24 +72,33 @@ data room (инвойсы,     ─┘        (LLM)                  (LLM)       
 ├── configs/
 │   ├── ontology.yaml             # онтология метрик: определения, варианты компании, допуски P5
 │   ├── discrepancy_catalog.yaml  # каталог посаженных расхождений D01–D11, H01–H04, N01–N02, U01, F01
-│   └── synth.yaml                # 15 синтетических компаний (dev / holdout), seed, шум
+│   ├── synth.yaml                # 15 синтетических компаний (dev / holdout), seed, шум
+│   ├── b0_keywords.yaml          # словарь бейзлайна B0: ключевые слова → метрики онтологии
+│   └── experiments.yaml          # конфигурации экспериментов этапа 2
 ├── src/dd_verifier/
 │   ├── metrics/                  # библиотека метрик (pandas + SQL для DuckDB) и правила допусков
 │   ├── data/                     # загрузчики data room и 25 проверок качества
-│   └── synth/                    # генератор синтетического data room (CLI: python -m dd_verifier.synth)
-├── tests/                        # pytest: метрики на данных с известным ответом, инварианты генератора
-├── scripts/                      # скачивание реальных данных: UCI Online Retail II, SEC EDGAR
+│   ├── synth/                    # генератор синтетического data room (CLI: python -m dd_verifier.synth)
+│   ├── pipeline/                 # предобработка, бейзлайны B0 и B1, MVP-пайплайн, LLM-клиент с кэшем
+│   ├── evaluation/               # сопоставление с эталоном, метрики, функция потерь, бутстреп
+│   └── experiments/              # раннер экспериментов и отчёт (CLI: python -m dd_verifier.experiments)
+├── tests/                        # pytest: метрики, генератор, предобработка, системы, оценка
+├── scripts/                      # скачивание реальных данных, сборка стресс-сплита dev_paraphrase
 │   └── audit/                    # независимый пересчёт эталона dev вне библиотеки (pandas и SQL)
+├── experiments/
+│   ├── llm_cache/                # кэш ответов LLM: эксперименты воспроизводятся без доступа к моделям
+│   └── registry.jsonl            # реестр экспериментов: конфиг, хэши данных и кода, метрики
 ├── notebooks/                    # ноутбуки EDA (выводы очищаются при коммите)
 ├── reports/
 │   ├── eda/                      # отчёты EDA с выводами
+│   ├── experiments/              # результаты бейзлайнов и MVP на dev (ДЗ №3)
 │   └── figures/                  # графики EDA
 ├── data/
 │   ├── README.md                 # карточка данных
-│   ├── reference/                # небольшие производные данные для воспроизводимого EDA (в git)
+│   ├── reference/                # небольшие производные данные (в git): EDA, перефразированные документы
 │   ├── synthetic/                # генерируется, в git не попадает
 │   └── external/                 # скачивается скриптами, в git не попадает
-├── .github/workflows/lint.yml    # CI: pre-commit на каждый пуш
+├── .github/workflows/            # CI на каждый пуш: lint.yml (pre-commit) и tests.yml (pytest)
 ├── .pre-commit-config.yaml       # хуки: ruff, базовые проверки, uv-lock, nbstripout
 ├── pyproject.toml                # метаданные, зависимости, настройки ruff
 ├── uv.lock                       # зафиксированные версии зависимостей
@@ -109,7 +128,7 @@ uv run pre-commit run --all-files     # прогнать все проверки
 uv sync
 # синтетический data room: 15 компаний за ~4 с → data/synthetic/
 uv run python -m dd_verifier.synth --config configs/synth.yaml --out data/synthetic
-uv run pytest -q                      # 83 теста: метрики, допуски, загрузчики, генератор
+uv run pytest -q                      # 255 тестов: метрики, допуски, загрузчики, генератор, системы, оценка
 # реальная выгрузка инвойсов UCI Online Retail II (CC BY 4.0): ~2,5 мин → data/external/
 uv run python scripts/fetch_online_retail.py
 # ноутбуки EDA; графики пишутся в reports/figures/
@@ -121,6 +140,19 @@ SEC_USER_AGENT="Имя Фамилия e-mail" uv run python scripts/fetch_sec_cl
 ```
 
 Разработка и EDA читают только `data/synthetic/dev/*` и агрегаты `data/synthetic/holdout_summary.json`. Каталоги holdout-компаний не открываются до финальной оценки.
+
+## Как воспроизвести эксперименты ДЗ №3
+
+```bash
+uv sync
+uv run python -m dd_verifier.synth --config configs/synth.yaml --out data/synthetic   # данные (если ещё нет)
+uv run python scripts/build_paraphrase_split.py        # стресс-сплит dev_paraphrase из data/reference/paraphrase/
+uv run python -m dd_verifier.experiments run --replay-only   # все конфигурации → reports/experiments/
+```
+
+`--replay-only` берёт ответы LLM из кэша `experiments/llm_cache/` и не обращается к моделям: прогон занимает около 4 минут (в основном бутстреп) и не требует ключей. Без этого флага конфигурации с локальной моделью (`mvp_fs3_glm*`) при промахе кэша вызывают [Ollama](https://ollama.com/) на `localhost:11434`. Как получены ответы Claude и какие у этого ограничения — в [`reports/experiments/README.md`](reports/experiments/README.md).
+
+Эксперименты читают только dev-компании. Holdout остаётся закрытым до заморозки golden set v1 (этап 3 дизайн-документа).
 
 ## Процесс сдачи ДЗ
 

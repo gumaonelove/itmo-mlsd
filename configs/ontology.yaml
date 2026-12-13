@@ -30,6 +30,49 @@ qualifiers:
   more_than: "«more than / over / N+»: выполнено, если факт ≥ N; иначе δ считается от N"
   less_than: "«less than / under / below / <»: выполнено, если факт ≤ N; иначе δ считается от N"
 
+# Явные правила для мест, где формулы метрик ниже допускали два прочтения (EDA 03 §4.6,
+# независимый пересчёт эталона). Записано то, что фактически реализует библиотека
+# (src/dd_verifier/metrics) и её SQL-эквивалент (metrics/sql.py). Это пояснения: код их не
+# читает и в промпты они не попадают; менять правило — только вместе с кодом, эталоном и version.
+conventions:
+  - id: open_invoices
+    applies_to: все метрики
+    rule: >-
+      Выручка признаётся по начислению, а не по оплате: неоплаченные инвойсы (status = open)
+      входят во все метрики наравне с paid. Исключаются только void; credit_note вычитается
+      (отрицательная сумма).
+    implemented_in: "metrics/core.py: build_ledger (status != 'void'); metrics/sql.py: WHERE i.status <> 'void'"
+  - id: invoices_without_customer_id
+    applies_to: все метрики
+    rule: >-
+      Инвойс без customer_id входит в выручку компании: MRR, ARR, рост ARR, revenue, числитель ACV
+      и знаменатель доли топ-10 (вся выручка). В клиентские величины он не попадает: подписочный
+      MRR по клиентам, число активных клиентов (и знаменатель ACV), logo churn, когорты GRR/NRR,
+      числитель топ-10. Поэтому пустой customer_id занижает удержание (EDA 03 §4.3).
+    implemented_in: >-
+      metrics/core.py: DataRoom.customer_mrr (customer_id notna), DataRoom.active_ids;
+      metrics/definitions.py: top10_concentration (groupby по customer_id отбрасывает пустые);
+      metrics/sql.py: cust_mrr (customer_id IS NOT NULL)
+  - id: growth_base_month
+    applies_to: arr_growth и рост любой метрики-уровня (claim_type = growth)
+    rule: >-
+      period_start у роста — базовый месяц сравнения (значение на конец месяца), а не первый
+      месяц окна: рост = value(period_end) / value(period_start). Рост за Q3 2025 — база 2025-06,
+      конец 2025-09; рост за 2025 год — 2025-12 к 2024-12. Без period_start база = period_end − 12
+      месяцев. Вариант trough_base меняет только базу: минимум ARR в окне [period_start, period_end).
+    implemented_in: "metrics/definitions.py: compute, default_start, growth, arr_growth"
+  - id: customer_count_growth
+    applies_to: active_customers
+    rule: >-
+      Отдельной метрики роста числа клиентов нет. Утверждение вида «Customer count up 2.5x YoY»
+      размечается как claim_type = growth, metric_id = active_customers и считается как
+      active_customers(period_end) / active_customers(period_start) по стандартному определению
+      активного клиента; база — по правилу growth_base_month. Допуски — tolerance_defaults.growth
+      (5% / 25% относительно множителя), направление — direction метрики (up).
+    implemented_in: >-
+      metrics/verify.py: evaluate_claim (as_growth для growth-утверждений не по arr_growth);
+      metrics/definitions.py: growth; metrics/tolerance.py: verdict_for_metric(as_growth=True)
+
 metrics:
   - id: mrr
     name_ru: Месячная регулярная выручка (MRR)
