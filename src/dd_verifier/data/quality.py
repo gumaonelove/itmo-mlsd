@@ -235,6 +235,24 @@ def _after_churn(t: Tables):
     return int(bad.sum()), int(sub.sum())
 
 
+@check(
+    "months_without_invoices",
+    "invoices",
+    "error",
+    "месяц внутри покрытия без единого инвойса: возможна неполная выгрузка",
+)
+def _gap_months(t: Tables):
+    inv = t["invoices"]
+    valid = inv.loc[(inv["status"] != "void") & inv["issue_date"].notna()]
+    if valid.empty:
+        return 0, 0
+    months = pd.period_range(
+        valid["service_period_start"].min(), valid["issue_date"].max(), freq="M"
+    )
+    issued = set(valid["issue_date"].dt.to_period("M"))
+    return sum(m not in issued for m in months), len(months)
+
+
 def run_quality_checks(tables: Tables, company_id: str | None = None) -> pd.DataFrame:
     """Запустить все проверки; tables — результат `read_tables` (сырые, без очистки)."""
     rows = []

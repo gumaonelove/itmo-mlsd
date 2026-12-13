@@ -17,6 +17,7 @@ from dd_verifier.evaluation import (
     cost_of,
     evaluate_company,
     expected_cost,
+    informative_match,
     match_claims,
     oracle_predictions,
     paired_comparison,
@@ -122,10 +123,21 @@ def test_match_partial_quote_location_and_one_to_one():
 
 def test_match_threshold():
     gold = _gold()
-    p = replace(_oracle()[0], quote="ARR XYZ")  # {arr} / min(2, 8) = 0.5
+    p = replace(_oracle()[0], quote="ARR of million AAA BBB CCC")  # 3 общих / min(6, 8) = 0.5
     assert quote_overlap(p.quote, gold.loc[0, "quote"]) == 0.5
     assert match_claims([p], gold, min_overlap=0.5)[0] == (0, 0)
     assert (0, None) in match_claims([p], gold, min_overlap=0.51)
+
+
+def test_match_requires_informative_overlap():
+    """Ревью ДЗ №3: одно общее слово не делает однословную цитату совпадением."""
+    gold = _gold()
+    p = replace(_oracle()[0], quote="ARR XYZ")  # {arr} / min(2, 8) = 0.5, но общий токен один
+    assert quote_overlap(p.quote, gold.loc[0, "quote"]) == 0.5
+    assert (0, None) in match_claims([p], gold, min_overlap=0.5)
+    one_word = replace(_oracle()[0], quote="ARR")  # пересечение 1,0 при одном общем токене
+    assert (0, None) in match_claims([one_word], gold)
+    assert informative_match("Glen Oven", "Glen Oven")  # эталон короче трёх токенов
 
 
 def test_quote_overlap_short_subquote():

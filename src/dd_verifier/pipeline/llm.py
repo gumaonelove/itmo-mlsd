@@ -100,7 +100,13 @@ class LLMCache:
         return self._data.get(key)
 
     def put(
-        self, key: str, req_tag: str, run: int, response: dict[str, Any], usage: dict | None = None
+        self,
+        key: str,
+        req_tag: str,
+        run: int,
+        response: dict[str, Any],
+        usage: dict | None = None,
+        fingerprint: dict[str, Any] | None = None,
     ) -> None:
         row = {
             "key": key,
@@ -110,6 +116,8 @@ class LLMCache:
             "response": response,
             "usage": usage or {},
         }
+        if fingerprint is not None:
+            row["fingerprint"] = fingerprint
         self._data[key] = row
         self.path.parent.mkdir(parents=True, exist_ok=True)
         line = json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n"
@@ -132,6 +140,7 @@ class CallStats:
 
     calls: int = 0
     cache_hits: int = 0
+    stale: int = 0  # строки кэша с чужим отпечатком (другая модель бэкенда или параметры)
     pending: int = 0
     input_tokens: int = 0
     output_tokens: int = 0
@@ -153,10 +162,37 @@ class CachedClient:
     def __post_init__(self) -> None:
         self.cache = LLMCache(self.model, self.cache_dir)
 
+    @property
+    def fingerprint(self) -> dict[str, Any] | None:
+        """Чем получен ответ: фактическая модель бэкенда и параметры генерации.
+
+        В ключ кэша не входит (ключи ДЗ №3 остаются валидными), а пишется в строку кэша
+        и сверяется при чтении: ответ, полученный с другой моделью бэкенда (имя или тег
+        Ollama, где тег задаёт и веса, и контекст), temperature, правилом seed или лимитом
+        ответа (`max_tokens` у API), считается промахом и запрашивается заново. Модель,
+        которую провайдер API фактически применил, пишется в `usage.served_model`.
+        Строки без отпечатка (ответы ДЗ №3) принимаются как есть: иначе отчёт ДЗ №3 нельзя
+        воспроизвести из кэша. В режиме replay (без бэкенда) отпечаток не сверяется: replay и
+        есть «взять сохранённый ответ».
+        """
+        if self.backend is None:
+            return None
+        params = getattr(self.backend, "params", None) or {}
+        return {"backend_model": self.backend_model or self.model, **params}
+
     def complete(self, req: LLMRequest) -> dict[str, Any] | None:
         key = req.key(self.model)
         self.stats.calls += 1
         row = self.cache.row(key) if self.use_cache else None
+        fingerprint = self.fingerprint
+        if (
+            row is not None
+            and fingerprint is not None
+            and row.get("fingerprint") not in (None, fingerprint)
+        ):
+            # ответ получен с другой моделью бэкенда или другими параметрами генерации
+            self.stats.stale += 1
+            row = None
         if row is not None:
             self.stats.cache_hits += 1
             usage = row.get("usage") or {}
@@ -169,7 +205,7 @@ class CachedClient:
             self.stats.pending += 1
             return None
         response, usage = self.backend.generate(self.backend_model or self.model, req)
-        self.cache.put(key, req.tag, req.run, response, usage)
+        self.cache.put(key, req.tag, req.run, response, usage, fingerprint)
         self.stats.input_tokens += int(usage.get("input_tokens") or 0)
         self.stats.output_tokens += int(usage.get("output_tokens") or 0)
         self.stats.seconds += float(usage.get("seconds") or 0.0)
@@ -185,6 +221,10 @@ class OllamaBackend:
         self.host = host.rstrip("/")
         self.temperature = temperature
         self.timeout = timeout
+
+    @property
+    def params(self) -> dict[str, Any]:
+        return {"backend": "ollama", "temperature": self.temperature, "seed": "1000+run"}
 
     def generate(self, model: str, req: LLMRequest) -> tuple[dict[str, Any], dict[str, Any]]:
         import requests
@@ -264,6 +304,16 @@ class OpenAICompatBackend:
         # DeepSeek: без режима рассуждений — дешевле, быстрее и воспроизводимее (temperature 0)
         self.extra = {"thinking": {"type": "disabled"}} if extra is None else extra
 
+    @property
+    def params(self) -> dict[str, Any]:
+        return {
+            "backend": "openai",
+            "base_url": self.base_url,
+            "temperature": self.temperature,
+            "max_tokens": self.max_tokens,
+            **self.extra,
+        }
+
     def generate(self, model: str, req: LLMRequest) -> tuple[dict[str, Any], dict[str, Any]]:
         import requests
 
@@ -315,6 +365,8 @@ class OpenAICompatBackend:
                 "input_tokens": u.get("prompt_tokens", 0),
                 "output_tokens": u.get("completion_tokens", 0),
                 "cache_hit_tokens": u.get("prompt_cache_hit_tokens", 0),
+                "served_model": data.get("model"),
+                "system_fingerprint": data.get("system_fingerprint"),
                 "seconds": round(time.monotonic() - t0, 2),
                 "attempts": attempt + 1,
             }

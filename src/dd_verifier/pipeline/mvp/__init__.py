@@ -107,6 +107,15 @@ def _route(c: dict, default_end: str) -> dict:
 
 def _prediction(company_id: str, c: dict, run: int) -> Prediction:
     c["explanation"] = explain(c)
+    # Флаги для аналитика (замечания ревью ДЗ №1 и №3): допущение о периоде по P4 и
+    # неоднозначная ссылка на источник. На вердикт и метрики оценки они не влияют.
+    named = str(c.get("period_text") or "").strip()  # фраза о периоде, извлечённая из цитаты
+    if c["claim_type"] in NUMERIC_TYPES and not named and c.get("period_end"):
+        c["evidence"]["period_assumed"] = (
+            f"период в утверждении не указан: взят {c['period_end']} (P4), уточнить у фаундеров"
+        )
+    if c.get("location_candidates"):
+        c["evidence"]["location_ambiguous"] = c["location_candidates"]
     return Prediction(
         company_id=company_id,
         doc=c["doc"],

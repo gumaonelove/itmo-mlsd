@@ -48,7 +48,23 @@ def evaluate_claim(dr: DataRoom, claim: dict, variant: str = "standard") -> Clai
     if ctype == "out_of_ontology":
         return ClaimCheck(NOT_ENOUGH_DATA, None, None, "метрика вне онтологии")
     if ctype == "customer_mention":
+        try:
+            # месяц вне покрытия или потерянный при выгрузке: статус клиента не определить
+            dr.require(claim["period_end"])
+        except NotEnoughData as exc:
+            return ClaimCheck(NOT_ENOUGH_DATA, None, None, str(exc))
         status = customer_status(dr, str(claim["claimed_value"]), claim["period_end"])
+        if status == "not_found" and dr.unknown_customer_invoices:
+            # Ревью ДЗ №2: «нет в справочнике» опровергает утверждение, только если справочник
+            # полон. Если инвойсы ссылаются на id, которых в нём нет, отсутствие клиента ничего
+            # не доказывает: нужен полный справочник от компании.
+            return ClaimCheck(
+                NOT_ENOUGH_DATA,
+                None,
+                None,
+                f"клиент не найден, но справочник неполный: {dr.unknown_customer_invoices} "
+                "инвойсов ссылаются на customer_id, которых в нём нет",
+            )
         verdict = SUPPORTED if status == "active" else CONTRADICTED
         return ClaimCheck(verdict, None, None, f"клиент: {status}")
     if ctype not in NUMERIC_TYPES:

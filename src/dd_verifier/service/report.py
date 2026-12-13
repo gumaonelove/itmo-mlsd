@@ -31,13 +31,23 @@ def _fmt(value: Any, unit: str | None) -> str:
     return _fmt_number(value, unit)
 
 
+def _place(loc: dict[str, int]) -> str:
+    if "slide" in loc:
+        return f"слайд {loc['slide']}"
+    if "page" in loc:
+        return f"стр. {loc['page']}"
+    if "paragraph" in loc:
+        return f"абзац {loc['paragraph']}"
+    return "—"
+
+
 def _where(r: dict[str, Any]) -> str:
     loc = r.get("location") or {}
-    if "slide" in loc:
-        return f"{r['doc']}, слайд {loc['slide']}"
-    if "paragraph" in loc:
-        return f"{r['doc']}, абзац {loc['paragraph']}"
-    return str(r.get("doc"))
+    out = f"{r['doc']}, {_place(loc)}" if loc else str(r.get("doc"))
+    others = (r.get("evidence") or {}).get("location_ambiguous")
+    if others:
+        out += " (фраза есть также: " + ", ".join(_place(x) for x in others if x != loc) + ")"
+    return out
 
 
 def _cell(text: Any) -> str:
@@ -53,6 +63,26 @@ def _delta(r: dict[str, Any]) -> str:
     if r.get("delta") is None or not r.get("metric_id"):
         return "—"
     return _fmt_delta(r["metric_id"], r["delta"], r.get("claim_type") == "growth")
+
+
+def _conflicts(rows: list[dict[str, Any]]) -> list[tuple[tuple, list[dict[str, Any]]]]:
+    """Ревью ДЗ №1: одна метрика за один период с разными заявленными значениями.
+
+    Такие утверждения не дубликаты (семейство — это совпадение метрики, периода и значения),
+    а несогласованность между документами компании: её стоит показать аналитику отдельно.
+    """
+    groups: dict[tuple, list[dict[str, Any]]] = {}
+    for r in rows:
+        value = r.get("claimed_value")
+        if r.get("metric_id") and r.get("period_end") and isinstance(value, (int, float)):
+            key = (r["metric_id"], r.get("period_start"), r["period_end"])
+            groups.setdefault(key, []).append(r)
+    out = []
+    for key, group in groups.items():
+        values = {round(float(r["claimed_value"]), 6) for r in group}
+        if len(values) > 1:
+            out.append((key, group))
+    return out
 
 
 def question(r: dict[str, Any]) -> str:
@@ -118,6 +148,23 @@ def render_report(deal: dict[str, Any], rows: list[dict[str, Any]]) -> str:
         out.append("Расхождений не найдено.")
     out += ["", f"## Низкая уверенность ({len(low)}): проверить первыми", ""]
     out += [f"- {r['claim_id']} `{r['verdict']}` — {_cell(r['quote'])}" for r in low] or ["—"]
+    conflicts = _conflicts(rows)
+    out += ["", f"## Разные значения одной метрики за один период ({len(conflicts)})", ""]
+    for (metric, start, end), group in conflicts:
+        values = "; ".join(
+            f"{r['claim_id']} {_cell(_where(r))}: {_fmt(r.get('claimed_value'), r.get('unit'))}"
+            for r in group
+        )
+        out.append(f"- `{metric}` за {start or '…'}–{end}: {values}")
+    if not conflicts:
+        out.append("—")
+    assumed = [r for r in rows if (r.get("evidence") or {}).get("period_assumed")]
+    out += ["", f"## Период не указан в утверждении ({len(assumed)}): уточнить у фаундеров", ""]
+    out += [
+        f"- {r['claim_id']} `{r['verdict']}` — {_cell(r['quote'])} — "
+        f"{_cell(r['evidence']['period_assumed'])}"
+        for r in assumed
+    ] or ["—"]
     out += ["", f"## Не хватает данных ({len(ned)})", ""]
     out += [
         f"- {r['claim_id']} {_cell(r['quote'])} — {_cell((r.get('evidence') or {}).get('reason'))}"

@@ -86,7 +86,7 @@ data room (инвойсы,     ─┘        (LLM)                  (LLM)       
 │   └── experiments.yaml          # конфигурации экспериментов этапа 2
 ├── src/dd_verifier/
 │   ├── metrics/                  # библиотека метрик (pandas + SQL для DuckDB) и правила допусков
-│   ├── data/                     # загрузчики data room и 25 проверок качества
+│   ├── data/                     # загрузчики data room и 26 проверок качества
 │   ├── synth/                    # генератор синтетического data room (CLI: python -m dd_verifier.synth)
 │   ├── pipeline/                 # предобработка, бейзлайны B0 и B1, MVP-пайплайн, LLM-клиент с кэшем
 │   ├── evaluation/               # сопоставление с эталоном, метрики, функция потерь, бутстреп
@@ -142,7 +142,7 @@ uv run pre-commit run --all-files     # прогнать все проверки
 uv sync
 # синтетический data room: 15 компаний за ~4 с → data/synthetic/
 uv run python -m dd_verifier.synth --config configs/synth.yaml --out data/synthetic
-uv run pytest -q                      # 278 тестов: метрики, допуски, загрузчики, генератор, системы, оценка, сервис
+uv run pytest -q                      # 288 тестов: метрики, допуски, загрузчики, генератор, системы, оценка, сервис
 # реальная выгрузка инвойсов UCI Online Retail II (CC BY 4.0): ~2,5 мин → data/external/
 uv run python scripts/fetch_online_retail.py
 # ноутбуки EDA; графики пишутся в reports/figures/

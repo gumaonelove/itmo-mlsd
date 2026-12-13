@@ -4,7 +4,8 @@
 - ×0.6 — сэмплы извлечения расходились в слотах; ×agreement — утверждение есть не во всех;
 - ×0.8 — цитата починена (не точная подстрока ответа LLM);
 - ×0.7 — |δ| у порога P5: в пределах ±25% от нижнего или верхнего порога;
-- ×0.8 — метрика не сопоставлена с онтологией (NOT_ENOUGH_DATA по решению LLM).
+- ×0.8 — метрика не сопоставлена с онтологией (NOT_ENOUGH_DATA по решению LLM);
+- ×0.8 — цитата встречается в нескольких местах документа: ссылка на слайд неоднозначна.
 """
 
 from __future__ import annotations
@@ -98,6 +99,8 @@ def confidence(c: dict) -> float:
     if c.get("repaired"):
         conf *= 0.8
     if c.get("map_reason"):
+        conf *= 0.8
+    if c.get("location_candidates"):
         conf *= 0.8
     delta, metric_id = c.get("delta"), c.get("metric_id")
     if delta is not None and metric_id and c["claim_type"] in NUMERIC_TYPES:
